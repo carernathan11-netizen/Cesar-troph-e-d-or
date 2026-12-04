@@ -2241,6 +2241,11 @@ function openCardStory(card, categoryKey){
 function closeCardStory(){ const modal=document.getElementById('cardStoryModal'); if(!modal)return; modal.classList.remove('active'); modal.setAttribute('aria-hidden','true'); }
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeCardStory();});
 
+function isAdventCalendarCard(card) {
+ const id=Number(card&&card.id);
+ return !!(card && (Number.isInteger(Number(card.adventDay)) || (id>=7130 && id<=7150)));
+}
+
 function renderCatalogGrid() {
  const grid = document.getElementById('catalogGrid');
  grid.innerHTML = '';
@@ -2266,7 +2271,7 @@ function renderCatalogGrid() {
      const bgPattern = document.createElement('div'); bgPattern.className = 'football-bg-pattern'; bgPattern.innerHTML = '⚽⚽⚽⚽⚽⚽⚽⚽⚽⚽⚽⚽⚽⚽⚽⚽⚽⚽⚽⚽'; grid.appendChild(bgPattern);
    }
    currentItems = appData.catalogs[activeCategory] || [];
-     if(activeCategory==='noel') currentItems=currentItems.filter(card=>!card.adventDay||card.unlocked);
+     if(activeCategory==='noel') currentItems=currentItems.filter(card=>!isAdventCalendarCard(card)||card.unlocked);
  }
  if(currentItems.length===0){
    const empty=document.createElement('div'); empty.style.cssText='grid-column:1/-1;text-align:center;padding:40px 20px;color:var(--text-muted);';
@@ -2355,6 +2360,8 @@ ensureStarterCards();
 const roll = Math.random();
 // Répartition volontairement très déséquilibrée : les cartes communes tombent souvent,
 // les ultra rares restent réellement exceptionnelles.
+// Les cartes du calendrier (7130-7150) sont exclues de TOUS les drops : elles
+// ne peuvent être obtenues que par l'ouverture de leur case dédiée.
 let wantedRarities;
 if (roll < 0.005) wantedRarities = ['ultra'];            // 0,5 %
 else if (roll < 0.025) wantedRarities = ['legendary'];   // 2 %
@@ -2366,11 +2373,11 @@ let pool = [];
 Object.keys(appData.catalogs).forEach(cat => {
   if (cat === 'starter') return;
   (appData.catalogs[cat] || []).forEach(i => {
-    if (!i.unlocked && i.tradeable !== false && !i.modeExclusive && wantedRarities.includes(i.rarity || 'common')) pool.push(i);
+    if (!isAdventCalendarCard(i) && !i.unlocked && i.tradeable !== false && !i.modeExclusive && wantedRarities.includes(i.rarity || 'common')) pool.push(i);
   });
 });
 if (pool.length === 0) {
-  Object.keys(appData.catalogs).forEach(cat => (appData.catalogs[cat] || []).forEach(i => { if(!i.unlocked && i.tradeable !== false && !i.modeExclusive) pool.push(i); }));
+  Object.keys(appData.catalogs).forEach(cat => (appData.catalogs[cat] || []).forEach(i => { if(!isAdventCalendarCard(i) && !i.unlocked && i.tradeable !== false && !i.modeExclusive) pool.push(i); }));
 }
 if (pool.length === 0) return showToast('🎉 Félicitations, tout le classeur échangeable est déjà débloqué !', 'success');
 if (!appData.isAdmin) { if (isFree) appData.freeDrops = Math.max(0, (appData.freeDrops || 0) - 1); else appData.credits -= 150; }
