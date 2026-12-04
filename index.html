@@ -469,6 +469,34 @@ z-index: 20; padding-bottom: env(safe-area-inset-bottom, 0px);
 
 /* UPDATE 62 — interface Avent dédiée */
 .advent-page-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 14px}.advent-page-brand{font-size:.65rem;letter-spacing:2px;font-weight:1000;color:#bae6fd}.advent-launch-card{display:flex;align-items:center;justify-content:space-between;gap:14px;border:1px solid rgba(125,211,252,.35)!important;background:linear-gradient(125deg,rgba(8,47,73,.8),rgba(30,64,175,.25),rgba(127,29,29,.28))!important}.advent-launch-card h3{font-size:1.15rem;margin:5px 0}.advent-launch-card p{font-size:.7rem;color:var(--text-muted);line-height:1.5}.advent-shell{position:relative;overflow:hidden;border:1px solid rgba(125,211,252,.35)!important;background:radial-gradient(ellipse at 50% 0%,rgba(14,165,233,.2),transparent 55%),linear-gradient(155deg,#071a35,#081326 55%,#230f28)!important;box-shadow:0 20px 70px rgba(2,8,23,.55),inset 0 0 45px rgba(56,189,248,.07)!important}.advent-hero{text-align:center;padding:clamp(22px,6vw,48px) 12px 25px;position:relative}.advent-hero:before{content:'✦';position:absolute;left:8%;top:12%;font-size:2rem;color:#fde68a;animation:adventStar 3s ease-in-out infinite}.advent-hero:after{content:'❄';position:absolute;right:9%;top:18%;font-size:2.2rem;color:#bae6fd;animation:adventFloat 4s ease-in-out infinite}.advent-hero h2{font-size:clamp(1.35rem,5vw,2.4rem);letter-spacing:1px;text-shadow:0 0 25px rgba(125,211,252,.5);margin:12px 0}.advent-counter{display:inline-block;margin-top:12px;padding:10px 18px;border:1px solid rgba(186,230,253,.3);border-radius:999px;background:rgba(2,6,23,.45);color:#bae6fd;font-weight:900}.advent-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;padding:12px}.advent-door{min-height:118px;border-radius:17px!important;border:1px solid rgba(186,230,253,.25)!important;background:linear-gradient(145deg,rgba(15,55,91,.95),rgba(10,25,51,.98))!important;color:#e0f2fe!important;box-shadow:inset 0 1px rgba(255,255,255,.13),0 9px 22px rgba(0,0,0,.25);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;position:relative;overflow:hidden;transition:transform .25s,box-shadow .25s}.advent-door.available{border-color:rgba(250,204,21,.75)!important;background:linear-gradient(145deg,#164e63,#1e3a8a 65%,#713f12)!important;animation:adventDoorGlow 2.5s ease-in-out infinite}.advent-door.available:active{transform:scale(.94)}.advent-door.claimed{background:linear-gradient(145deg,rgba(6,78,59,.9),rgba(15,23,42,.95))!important;border-color:rgba(52,211,153,.5)!important}.advent-door.final{grid-column:span 3;min-height:145px;background:linear-gradient(120deg,#422006,#713f12,#1e3a8a)!important;border-color:#facc15!important}.door-day{font-size:.59rem;letter-spacing:1px;font-weight:1000}.door-icon{font-size:2rem;filter:drop-shadow(0 0 10px rgba(186,230,253,.35))}.door-state{font-size:.55rem;font-weight:900;letter-spacing:.7px}.advent-progress{margin:0 14px}.advent-progress-label,.advent-footnote{text-align:center;color:#cbd5e1}.advent-footnote{font-size:.65rem;padding:8px 14px 18px}.advent-back{width:auto!important}.advent-kicker{font-size:.62rem;letter-spacing:2px;font-weight:1000;color:#fcd34d}@keyframes adventStar{50%{transform:rotate(90deg) scale(1.4);opacity:.55}}@keyframes adventFloat{50%{transform:translateY(-9px) rotate(25deg)}}@keyframes adventDoorGlow{50%{box-shadow:0 0 24px rgba(250,204,21,.2),inset 0 0 18px rgba(186,230,253,.12)}}@media(max-width:420px){.advent-grid{gap:7px;padding:8px}.advent-door{min-height:102px}.advent-launch-card{align-items:flex-start;flex-direction:column}}
+
+/* UPDATE 64 — calendrier de Noël premium + récompense finale */
+.advent-reward-overlay{position:fixed;inset:0;z-index:32000;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(2,10,12,.9);backdrop-filter:blur(16px);overflow:hidden}.advent-reward-overlay.active{display:flex;animation:adventRewardFade .45s ease both}.advent-reward-card{position:relative;width:min(520px,96vw);padding:clamp(22px,5vw,38px);text-align:center;border:1px solid rgba(255,226,154,.75);border-radius:30px;background:radial-gradient(circle at 50% 0,rgba(255,231,170,.25),transparent 40%),linear-gradient(155deg,#164e43,#09232b 55%,#431b2b);box-shadow:0 0 80px rgba(248,216,139,.25),0 25px 90px rgba(0,0,0,.6);animation:adventRewardPop .7s cubic-bezier(.16,.9,.2,1) both}.advent-reward-lights{color:#ffe6a3;letter-spacing:10px;font-size:1.1rem;animation:adventGarland 1.5s infinite}.advent-reward-kicker{margin-top:16px;color:#ffe6a3;font-size:.62rem;font-weight:900;letter-spacing:2px}.advent-reward-title{font-family:'Space Grotesk';font-weight:900;font-size:clamp(2rem,8vw,3.2rem);color:#fff7df;text-shadow:0 0 25px rgba(255,226,154,.6);margin:8px 0}.advent-reward-gift{font-size:4rem;filter:drop-shadow(0 0 24px rgba(255,226,154,.65));animation:adventGiftBounce 1.2s ease-in-out infinite}.advent-reward-item{display:flex;align-items:center;justify-content:center;gap:12px;padding:13px;border:1px solid rgba(255,226,154,.32);border-radius:17px;background:rgba(0,0,0,.2);text-align:left}.advent-reward-emoji{font-size:2.5rem}.advent-reward-item b{display:block;color:#fff;font-size:.85rem}.advent-reward-item small{display:block;color:#f0d48d;font-size:.58rem;font-weight:900;letter-spacing:1.4px;margin-top:4px}.advent-reward-plus{font-size:1.5rem;color:#ffe6a3;margin:7px}.advent-reward-credits{font-family:'Space Grotesk';font-weight:900;font-size:clamp(1.5rem,6vw,2.2rem);color:#f9df91;text-shadow:0 0 20px rgba(248,216,139,.35)}.advent-reward-card p{color:#dce9df;font-size:.72rem;margin:12px 0 18px}.advent-reward-close{background:linear-gradient(120deg,#b88935,#f4d98c,#b88935)!important;color:#24180a!important;box-shadow:0 0 25px rgba(248,216,139,.28)!important}.advent-reward-confetti{position:absolute;inset:0;pointer-events:none;overflow:hidden}.advent-reward-confetti i{position:absolute;top:-20px;width:8px;height:13px;background:#f8d88b;opacity:.9;animation:adventConfettiFall 3.4s linear forwards}.advent-reward-confetti i:nth-child(3n){background:#6ee7b7}.advent-reward-confetti i:nth-child(3n+1){background:#fca5a5}@keyframes adventRewardFade{from{opacity:0}to{opacity:1}}@keyframes adventRewardPop{from{opacity:0;transform:translateY(28px) scale(.82)}65%{transform:translateY(-4px) scale(1.025)}to{opacity:1;transform:none}}@keyframes adventGiftBounce{50%{transform:translateY(-8px) rotate(4deg)}}@keyframes adventConfettiFall{to{transform:translate3d(var(--x),110vh,0) rotate(720deg);opacity:0}}@media(prefers-reduced-motion:reduce){.advent-reward-card,.advent-reward-gift,.advent-reward-lights,.advent-reward-overlay{animation:none!important}}
+
+.advent-page-top{padding:8px 2px}.advent-page-brand{color:#f6d88b;text-shadow:0 0 14px rgba(248,216,139,.45)}
+.advent-shell{border:1px solid rgba(248,216,139,.55)!important;background:radial-gradient(ellipse at 50% -10%,rgba(255,255,255,.2),transparent 38%),radial-gradient(ellipse at 8% 35%,rgba(15,118,110,.25),transparent 40%),linear-gradient(155deg,#071d25 0%,#123b35 46%,#3b1725 100%)!important;box-shadow:0 24px 80px rgba(0,0,0,.48),inset 0 0 70px rgba(248,216,139,.08)!important}
+.advent-shell:before{content:'✦  ❄  ✦  ❄  ✦';display:block;text-align:center;padding:15px 8px 0;color:#f6d88b;letter-spacing:clamp(8px,3vw,22px);font-size:clamp(1rem,3vw,1.5rem);text-shadow:0 0 18px rgba(248,216,139,.65);animation:adventGarland 4s ease-in-out infinite}
+.advent-hero{padding:clamp(24px,6vw,48px) 16px 25px;background:radial-gradient(ellipse at 50% 0,rgba(248,216,139,.2),transparent 70%)}
+.advent-kicker{color:#f7d88d!important;letter-spacing:2.5px}.advent-hero h2{font-size:clamp(1.45rem,5.2vw,2.7rem);color:#fff7e6;text-shadow:0 0 10px rgba(248,216,139,.5),0 0 34px rgba(220,38,38,.3)}
+.advent-hero p{color:#e5eee8;font-size:clamp(.72rem,2vw,.86rem);max-width:640px}.advent-counter{color:#fff1c6;border-color:rgba(248,216,139,.48);background:rgba(3,17,20,.62);box-shadow:0 0 22px rgba(248,216,139,.12)}
+.advent-progress{height:10px;background:rgba(255,255,255,.12);border:1px solid rgba(248,216,139,.2)}.advent-progress>div{background:linear-gradient(90deg,#6ee7b7,#f6d88b,#fff);box-shadow:0 0 18px rgba(248,216,139,.5)}
+.advent-grid{gap:clamp(7px,1.5vw,13px);padding:clamp(10px,2.5vw,20px)}
+.advent-door{min-height:clamp(104px,15vw,150px);border-radius:19px!important;border:1px solid rgba(255,245,220,.2)!important;background:linear-gradient(145deg,rgba(20,68,61,.96),rgba(7,28,34,.98))!important;box-shadow:inset 0 1px rgba(255,255,255,.16),0 12px 25px rgba(0,0,0,.25);gap:9px}
+.advent-door:before{content:'';position:absolute;inset:5px;border:1px solid rgba(248,216,139,.14);border-radius:14px;pointer-events:none}
+.advent-door.available{background:linear-gradient(145deg,#17604d,#164e63 55%,#7c2d32)!important;border-color:rgba(248,216,139,.85)!important;box-shadow:0 0 24px rgba(248,216,139,.16),inset 0 0 20px rgba(255,255,255,.06);animation:adventDoorGlow 2.2s ease-in-out infinite}
+.advent-door.available:hover{transform:translateY(-4px) scale(1.025);box-shadow:0 12px 32px rgba(248,216,139,.25)}
+.advent-door.claimed{background:linear-gradient(145deg,#145b46,#0b2b30)!important;border-color:rgba(110,231,183,.55)!important}
+.advent-door.locked{opacity:.7}.advent-door.final{grid-column:span 3;min-height:clamp(145px,22vw,190px);background:radial-gradient(circle at 50% 15%,rgba(255,237,177,.25),transparent 55%),linear-gradient(120deg,#5b251b,#7c4a16 48%,#3b173c)!important;border:1px solid #ffe6a3!important;box-shadow:0 0 30px rgba(248,216,139,.18),inset 0 0 28px rgba(255,255,255,.06)}
+.advent-door.final .door-icon{font-size:clamp(2.4rem,7vw,3.4rem);filter:drop-shadow(0 0 16px rgba(255,230,163,.65))}.advent-door.final.available{animation:adventFinal 1.5s ease-in-out infinite}
+.advent-door .door-day{color:#e7d8b8}.advent-door .door-icon{font-size:2.2rem}.advent-door .door-state{color:#ffe7a7;letter-spacing:1px}.advent-door.claimed .door-state{color:#a7f3d0}
+.advent-footnote{color:#d7e6df;font-size:.68rem;line-height:1.6;padding:10px 18px 22px}
+@keyframes adventGarland{0%,100%{opacity:.65;filter:brightness(.9)}50%{opacity:1;filter:brightness(1.5)}}
+@keyframes adventDoorGlow{0%,100%{transform:translateY(0);box-shadow:0 0 12px rgba(248,216,139,.12)}50%{transform:translateY(-3px);box-shadow:0 0 26px rgba(248,216,139,.28)}}
+@keyframes adventFinal{0%,100%{transform:scale(1);filter:brightness(1)}50%{transform:scale(1.035);filter:brightness(1.22)}}
+@media(min-width:900px){.advent-shell{max-width:1120px;margin:0 auto}.advent-grid{grid-template-columns:repeat(7,minmax(0,1fr));gap:14px;padding:22px}.advent-door{min-height:145px}.advent-door.final{grid-column:span 7;min-height:160px}}
+@media(max-width:420px){.advent-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.advent-door{min-height:112px}.advent-door.final{grid-column:span 2}.advent-page-brand{font-size:.53rem;letter-spacing:1px}}
+@media(prefers-reduced-motion:reduce){.advent-shell:before,.advent-door.available,.advent-door.final.available{animation:none!important;transition:none!important}}
+
 </style>
 </head>
 <body>
@@ -600,12 +628,13 @@ z-index: 20; padding-bottom: env(safe-area-inset-bottom, 0px);
 <section id="scr-advent" class="screen">
  <div class="advent-page-top"><button class="btn btn-secondary advent-back" onclick="switchTab('scr-home',document.querySelector('.nav-item[data-tab=home]'))">← RETOUR À DROP</button><div class="advent-page-brand">DROP 2027 · ÉDITION NOËL</div></div>
 <section class="glass-card advent-shell" id="dropAdventCalendar">
- <div class="advent-hero"><div class="advent-kicker">🎄 ÉVÉNEMENT SPÉCIAL • 5 AU 25 DÉCEMBRE</div><h2>LE CALENDRIER DE L’AVENT DROP</h2><p>Une case à découvrir chaque jour. Les cases déjà ouvertes restent récupérables jusqu’au 25 décembre. La dernière réserve une carte ULTRA RARE exclusive.</p><div class="advent-counter" id="adventCountdown">Chargement du calendrier…</div></div>
+ <div class="advent-hero"><div class="advent-kicker">✦ ÉDITION DE NOËL · 5 AU 25 DÉCEMBRE ✦</div><h2>🎄 LE GRAND CALENDRIER DE NOËL 🎄</h2><p>21 jours de surprises dans l’univers DROP. Une nouvelle porte s’illumine chaque jour. Et le 25 décembre… le cadeau ultime t’attend sous le sapin.</p><div class="advent-counter" id="adventCountdown">Chargement du calendrier…</div></div>
  <div class="advent-progress"><div id="adventProgressFill"></div></div><div class="advent-progress-label" id="adventProgressLabel">0 / 21 cases ouvertes</div>
  <div class="advent-grid" id="adventGrid" aria-live="polite"></div>
- <p class="advent-footnote">Les récompenses sont ajoutées à ta collection Noël. Une case ne peut être récupérée qu’une seule fois par compte.</p>
+ <p class="advent-footnote">❄️ Chaque case ne peut être ouverte qu’une seule fois par compte. Les cartes rejoignent automatiquement ta collection Noël. ✨</p>
 </section>
 </section>
+<div id="adventFinalReward" class="advent-reward-overlay" aria-hidden="true"><div class="advent-reward-card"><div class="advent-reward-lights">✦ ❄ ✦ ❄ ✦</div><div class="advent-reward-kicker">🎅 CADEAU EXCEPTIONNEL · 25 DÉCEMBRE</div><div class="advent-reward-title">JOYEUX NOËL !</div><div class="advent-reward-gift">🎁</div><div class="advent-reward-item"><span class="advent-reward-emoji">🌌</span><div><b>Le Miracle du 25 Décembre</b><small>CARTE ULTRA RARE</small></div></div><div class="advent-reward-plus">＋</div><div class="advent-reward-credits">🪙 +2 500 CRÉDITS</div><p>La magie de Noël vient de frapper ton compte DROP.</p><button class="btn advent-reward-close" onclick="closeAdventFinalReward()">RÉCUPÉRER MON CADEAU ✨</button></div><div class="advent-reward-confetti" aria-hidden="true"></div></div>
 
 <!-- 2. CLASSEUR DE CATALOGUES -->
 <section id="scr-collection" class="screen">
@@ -1539,8 +1568,15 @@ if (appData.isAdmin) {
 }
 appData.redeemedCodes = Array.isArray(data.redeemedCodes) ? data.redeemedCodes : [];
 appData.dailyGames = (data.dailyGames && typeof data.dailyGames === 'object') ? data.dailyGames : {};
+// Le verrou local protège aussi le joueur si la sauvegarde Firebase est lente.
+try {
+  const localLedger = JSON.parse(localStorage.getItem('drop2027_daily_games_' + user.uid) || '{}');
+  appData.dailyGames = {...appData.dailyGames, ...localLedger};
+} catch (_) {}
 appData.hubTasks = (data.hubTasks && typeof data.hubTasks === 'object') ? data.hubTasks : {date:'', done:{}};
 appData.freeDrops = Math.max(0, Number(data.freeDrops) || 0);
+appData.advent25BonusClaimed = data.advent25BonusClaimed === true;
+try { if(localStorage.getItem('drop2027_advent25_bonus_'+user.uid)==='1') appData.advent25BonusClaimed=true; } catch (_) {}
 personalizePlayerCard();
 // Réindexe immédiatement les cartes échangeables existantes pour les amis.
 syncPublicCollection();
@@ -1588,7 +1624,10 @@ ensureStarterCards();
 if (appData.isAdmin) applyAdminMode(true);
 appData.redeemedCodes = Array.isArray(cached.redeemedCodes) ? cached.redeemedCodes : [];
 appData.dailyGames = (cached.dailyGames && typeof cached.dailyGames === 'object') ? cached.dailyGames : {};
+try { const localLedger = JSON.parse(localStorage.getItem('drop2027_daily_games_' + user.uid) || '{}'); appData.dailyGames = {...appData.dailyGames, ...localLedger}; } catch (_) {}
 appData.hubTasks = (cached.hubTasks && typeof cached.hubTasks === 'object') ? cached.hubTasks : {date:'', done:{}};
+appData.advent25BonusClaimed = cached.advent25BonusClaimed === true;
+try { if(localStorage.getItem('drop2027_advent25_bonus_'+user.uid)==='1') appData.advent25BonusClaimed=true; } catch (_) {}
 updateUI();
 } } catch (_) {}
 
@@ -1644,6 +1683,8 @@ return db.ref('public_collections/' + appData.currentUser.uid).set(publicCards).
 }
 function saveAppData() {
 if (appData.currentUser) {
+try { localStorage.setItem('drop2027_daily_games_' + appData.currentUser.uid, JSON.stringify(appData.dailyGames || {})); } catch (_) {}
+try { localStorage.setItem('drop2027_profile_' + appData.currentUser.uid, JSON.stringify({username:appData.currentUser.username,credits:appData.credits,friendId:appData.friendId,friends:appData.friends,isAdmin:appData.isAdmin,catalogs:appData.catalogs,redeemedCodes:appData.redeemedCodes,dailyGames:appData.dailyGames,hubTasks:appData.hubTasks,freeDrops:appData.freeDrops||0,advent25BonusClaimed:appData.advent25BonusClaimed===true})); } catch (_) {}
 const userData = {
 credits: appData.credits,
 catalogs: appData.catalogs,
@@ -1653,7 +1694,8 @@ isAdmin: appData.isAdmin,
 redeemedCodes: appData.redeemedCodes,
 dailyGames: appData.dailyGames,
 hubTasks: appData.hubTasks,
-freeDrops: appData.freeDrops || 0
+freeDrops: appData.freeDrops || 0,
+advent25BonusClaimed: appData.advent25BonusClaimed === true
 };
 db.ref('users/' + appData.currentUser.uid).update(userData).catch(err => console.warn('Sauvegarde profil:', err));
 syncPublicCollection();
@@ -3186,7 +3228,12 @@ let activeGameType = null;
 function gamePlayedToday(gameType){
  if (appData.isAdmin) return false;
  const today=getLocalDayKey();
- return !!(appData.dailyGames && appData.dailyGames[gameType]===today);
+ let ledger=appData.dailyGames||{};
+ try {
+  const uid=appData.currentUser&&appData.currentUser.uid;
+  if(uid){const localLedger=JSON.parse(localStorage.getItem('drop2027_daily_games_'+uid)||'{}');ledger={...ledger,...localLedger};}
+ } catch (_) {}
+ return ledger[gameType]===today;
 }
 function renderGameAvailability(){
  document.querySelectorAll('button[onclick^="startGame("]').forEach(btn=>{
@@ -3341,8 +3388,10 @@ if (!appData.isAdmin) {
   appData.credits -= 25;
   if (!appData.dailyGames) appData.dailyGames = {};
   appData.dailyGames[gameType] = getLocalDayKey();
+  try { localStorage.setItem('drop2027_daily_games_' + appData.currentUser.uid, JSON.stringify(appData.dailyGames)); } catch (_) {}
 }
 saveAppData();
+renderGameAvailability();
 
 document.getElementById('gameArea').classList.add('active');
 startGameMusic();
@@ -3374,7 +3423,7 @@ else if (gameType === 'safetile') runSafeTileGame(container);
 
 function closeGame() {
 if(currentGameInterval) clearInterval(currentGameInterval);
-stopGameMusic();
+// La musique DROP est une musique d'ambiance globale : elle continue après le mini-jeu.
 document.getElementById('gameArea').classList.remove('active');
 }
 
@@ -3770,10 +3819,25 @@ function claimAdventDay(day){
  if(!appData.currentUser)return showToast('🔐 Connecte-toi pour récupérer ta surprise.','error');
  const card=(appData.catalogs.noel||[]).find(c=>Number(c.adventDay)===day);if(!card)return showToast('La récompense de cette case est introuvable.','error');
  if(card.unlocked)return showToast('Cette case a déjà été ouverte.','info');
- card.unlocked=true;saveAppData();renderAdventCalendar();renderCatalogGrid();
- showToast(day===25?'👑 JOYEUX NOËL ! Carte ULTRA RARE débloquée !':'🎁 Surprise récupérée : '+card.name,'success');
- if(day===25){try{const box=document.getElementById('dropAdventCalendar');if(box){box.scrollIntoView({behavior:'smooth',block:'center'});}}catch(e){}}
+ card.unlocked=true;
+ if(day===25){
+  const bonusKey='drop2027_advent25_bonus_'+appData.currentUser.uid;
+  let alreadyPaid=appData.advent25BonusClaimed===true;
+  try{alreadyPaid=alreadyPaid||localStorage.getItem(bonusKey)==='1';}catch(_){}
+  if(!alreadyPaid){appData.credits+=2500;appData.advent25BonusClaimed=true;try{localStorage.setItem(bonusKey,'1');}catch(_){} }
+ }
+ saveAppData();renderAdventCalendar();renderCatalogGrid();
+ if(day===25){showAdventFinalReward();}
+ else showToast('🎁 Surprise récupérée : '+card.name,'success');
 }
+function showAdventFinalReward(){
+ const overlay=document.getElementById('adventFinalReward');if(!overlay)return;
+ overlay.classList.add('active');overlay.setAttribute('aria-hidden','false');
+ const confetti=overlay.querySelector('.advent-reward-confetti');if(confetti){confetti.innerHTML='';for(let i=0;i<64;i++){const bit=document.createElement('i');bit.style.left=(Math.random()*100)+'%';bit.style.animationDelay=(Math.random()*1.4)+'s';bit.style.animationDuration=(2.6+Math.random()*2)+'s';bit.style.setProperty('--x',(Math.random()*180-90)+'px');bit.style.transform='rotate('+(Math.random()*360)+'deg)';confetti.appendChild(bit);}}
+ try{const audio=document.getElementById('customMusicAudio');if(audio&&gameMusicEnabled){audio.volume=.55;audio.play().catch(()=>{});}}catch(_){}
+}
+function closeAdventFinalReward(){const overlay=document.getElementById('adventFinalReward');if(overlay){overlay.classList.remove('active');overlay.setAttribute('aria-hidden','true');}}
+
 function initDropSnow(){
  if(document.getElementById('dropSnowLayer'))return;
  const layer=document.createElement('div');layer.id='dropSnowLayer';layer.setAttribute('aria-hidden','true');document.body.appendChild(layer);
