@@ -512,6 +512,30 @@ z-index: 20; padding-bottom: env(safe-area-inset-bottom, 0px);
 @media(prefers-reduced-motion:reduce){.advent-shell:before,.advent-door.available,.advent-door.final.available{animation:none!important;transition:none!important}}
 
 </style>
+
+<style id="drop2027-newyear-celebration-css">
+#dropNewYearOverlay{position:fixed;inset:0;z-index:50000;display:none;align-items:center;justify-content:center;overflow:hidden;padding:18px;background:radial-gradient(circle at 50% 45%,rgba(35,24,76,.94),rgba(2,3,14,.985) 68%);color:#fff}
+#dropNewYearOverlay.active{display:flex;animation:dropNYFade .8s ease both}
+#dropNewYearOverlay .ny-stars{position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(#fff 1px,transparent 1.5px),radial-gradient(#facc15 1px,transparent 1.5px),radial-gradient(#67e8f9 1px,transparent 1.5px);background-size:83px 83px,127px 127px,173px 173px;background-position:0 0,32px 50px,70px 20px;opacity:.5;animation:dropNYStars 8s linear infinite}
+#dropNewYearOverlay .ny-content{position:relative;z-index:3;width:min(760px,96vw);text-align:center;padding:clamp(22px,5vw,48px) 18px;border:1px solid rgba(250,204,21,.55);border-radius:30px;background:linear-gradient(145deg,rgba(17,24,54,.76),rgba(18,8,36,.83));box-shadow:0 0 70px rgba(168,85,247,.28),inset 0 0 45px rgba(250,204,21,.07);backdrop-filter:blur(12px);animation:dropNYPop 1s cubic-bezier(.16,1,.3,1) both}
+#dropNewYearOverlay .ny-kicker{font-size:.72rem;letter-spacing:4px;font-weight:900;color:#fde68a}
+#dropNewYearOverlay .ny-title{font-family:'Space Grotesk',sans-serif;font-weight:900;font-size:clamp(2.5rem,10vw,6.6rem);line-height:1.02;letter-spacing:-2px;margin:18px 0;background:linear-gradient(100deg,#fff,#fde68a,#f0abfc,#67e8f9,#fff);background-size:250%;color:transparent;background-clip:text;-webkit-background-clip:text;filter:drop-shadow(0 0 24px rgba(250,204,21,.4));animation:dropNYGradient 4s linear infinite,dropNYTitlePulse 1.8s ease-in-out infinite alternate}
+#dropNewYearOverlay .ny-sub{font-size:clamp(.85rem,2.7vw,1.15rem);line-height:1.7;color:#e9e7ff;max-width:560px;margin:0 auto 22px}
+#dropNewYearOverlay .ny-year{font-family:'Space Grotesk';font-weight:900;font-size:clamp(2rem,8vw,4.6rem);color:#fde68a;text-shadow:0 0 28px rgba(250,204,21,.65);letter-spacing:5px}
+#dropNewYearOverlay .ny-close{margin-top:24px;width:auto;min-width:190px;padding:13px 22px;border:1px solid rgba(255,255,255,.25);border-radius:14px;background:linear-gradient(135deg,#7c3aed,#db2777);color:white;font:800 .85rem 'Space Grotesk';cursor:pointer;box-shadow:0 0 24px rgba(219,39,119,.35)}
+#dropNewYearOverlay .ny-fireworks{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#dropNewYearOverlay .ny-burst{position:absolute;width:4px;height:4px;border-radius:50%;background:var(--ny-color);box-shadow:0 0 9px 2px var(--ny-color);animation:dropNYBurst 1.8s ease-out forwards}
+#dropNewYearOverlay .ny-ring{position:absolute;width:12px;height:12px;border:2px solid var(--ny-color);border-radius:50%;transform:translate(-50%,-50%);animation:dropNYRing 1.25s ease-out forwards;box-shadow:0 0 18px var(--ny-color)}
+@keyframes dropNYFade{from{opacity:0}to{opacity:1}}
+@keyframes dropNYPop{from{opacity:0;transform:translateY(25px) scale(.88)}to{opacity:1;transform:none}}
+@keyframes dropNYGradient{to{background-position:250% 0}}
+@keyframes dropNYTitlePulse{to{filter:drop-shadow(0 0 38px rgba(250,204,21,.8));transform:scale(1.025)}}
+@keyframes dropNYStars{to{background-position:83px 83px,159px 177px,243px 193px}}
+@keyframes dropNYBurst{0%{transform:translate(0,0) scale(.2);opacity:1}100%{transform:translate(var(--ny-x),var(--ny-y)) scale(0);opacity:0}}
+@keyframes dropNYRing{0%{opacity:1;width:8px;height:8px}100%{opacity:0;width:180px;height:180px}}
+@media(prefers-reduced-motion:reduce){#dropNewYearOverlay *,#dropNewYearOverlay *::before{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}}
+</style>
+
 </head>
 <body>
 
@@ -1396,7 +1420,8 @@ boutique: [
 {id:3006,name:'Cadre Profil Diamant',emoji:'💎',price:5000,unlocked:false,tradeable:false,rarity:'legendary'},
 {id:3007,name:'Titre Fondateur 2027',emoji:'🏆',price:7500,unlocked:false,tradeable:false,rarity:'ultra'},
 {id:3008,name:'DROP 2027 — Édition Ultime',emoji:'🌌',price:10000,unlocked:false,tradeable:false,rarity:'ultra'},
-{id:3009,name:'Carte Personnelle',emoji:'🪪',price:10000,unlocked:false,tradeable:false,rarity:'ultra',personal:true}
+{id:3009,name:'Carte Personnelle',emoji:'🪪',price:10000,unlocked:false,tradeable:false,rarity:'ultra',personal:true},
+{id:3010,name:'Roi de Drop',emoji:'👑',price:20000,unlocked:false,tradeable:false,rarity:'ultra'}
 ]
 };
 
@@ -1580,7 +1605,10 @@ await withTimeout(userRef.set(data), 8000, 'Impossible de créer le profil dans 
 let recoveredLocalSnapshot = false;
 try {
   const cachedForRecovery = JSON.parse(localStorage.getItem('drop2027_profile_' + user.uid) || 'null');
-  if (cachedForRecovery && Number(cachedForRecovery.clientUpdatedAt || 0) > Number(data.clientUpdatedAt || 0)) {
+  // Une sauvegarde explicitement marquée en attente est prioritaire même si
+  // l'horodatage serveur est égal ou plus récent (ex. écriture refusée après
+  // une mise à jour partielle du profil).
+  if (cachedForRecovery && (cachedForRecovery._dropPendingFirebase === true || Number(cachedForRecovery.clientUpdatedAt || 0) > Number(data.clientUpdatedAt || 0))) {
     data = {...data, ...cachedForRecovery};
     recoveredLocalSnapshot = true;
   }
@@ -1617,9 +1645,13 @@ try {
 } catch (friendErr) {
   console.warn('Amitiés partagées:', friendErr);
 }
-appData.isAdmin = data.isAdmin === true || isAdminEmail;
+// Les droits administrateur ne proviennent jamais du profil modifiable par le joueur.
+appData.isAdmin = isAdminEmail;
 appData.catalogs = normalizeCatalogs(data.catalogs);
 appData.adventClaims = Array.isArray(data.adventClaims) ? data.adventClaims.map(Number).filter(n => n >= 5 && n <= 25) : [];
+// Fusionne le registre local dédié avec Firebase : une case déjà récupérée
+// sur cet appareil ne redevient pas disponible à cause d'une écriture réseau ratée.
+appData.adventClaims = [...new Set([...appData.adventClaims, ...getLocalAdventClaims(user.uid)])].sort((a,b)=>a-b);
 appData.adventResetVersion = Number(data.adventResetVersion) || DROP_ADVENT_RESET_VERSION;
 ensureStarterCards();
 if (appData.isAdmin) {
@@ -1636,7 +1668,7 @@ try {
 } catch (_) {}
 appData.hubTasks = (data.hubTasks && typeof data.hubTasks === 'object') ? data.hubTasks : {date:'', done:{}};
 appData.freeDrops = Math.max(0, Number(data.freeDrops) || 0);
-appData.adventClaims = Array.isArray(data.adventClaims) ? data.adventClaims.map(Number).filter(n => n >= 5 && n <= 25) : [];
+appData.adventClaims = [...new Set([...(Array.isArray(data.adventClaims) ? data.adventClaims.map(Number).filter(n => n >= 5 && n <= 25) : []), ...getLocalAdventClaims(user.uid)])].sort((a,b)=>a-b);
 appData.adventResetVersion = Number(data.adventResetVersion) || DROP_ADVENT_RESET_VERSION;
 appData.advent25BonusClaimed = data.advent25BonusClaimed === true;
 try { if(localStorage.getItem('drop2027_advent25_bonus_'+user.uid)==='1') appData.advent25BonusClaimed=true; } catch (_) {}
@@ -1665,7 +1697,7 @@ try { if (sessionStorage.getItem('drop2027_return_party') === '1') { sessionStor
 // Cache local pour que l'interface reste utilisable même si Firebase DB tombe
 // momentanément lors de la prochaine connexion.
 if (recoveredLocalSnapshot) {
-  appData.adventClaims = Array.isArray(data.adventClaims) ? data.adventClaims : [];
+  appData.adventClaims = [...new Set([...(Array.isArray(data.adventClaims) ? data.adventClaims.map(Number).filter(n => n >= 5 && n <= 25) : []), ...getLocalAdventClaims(user.uid)])].sort((a,b)=>a-b);
   saveAppData();
 } else {
   appData.clientUpdatedAt = Number(data.clientUpdatedAt) || 0;
@@ -1690,9 +1722,10 @@ appData.currentUser.username = cached.username || appData.currentUser.username;
 appData.credits = Number(cached.credits) || 0;
 appData.friendId = cached.friendId || fallbackFriendId;
 appData.friends = Array.isArray(cached.friends) ? cached.friends : [];
-appData.isAdmin = cached.isAdmin === true || isAdminEmail;
+// Le cache local ne peut pas attribuer de droits administrateur.
+appData.isAdmin = isAdminEmail;
 appData.catalogs = normalizeCatalogs(cached.catalogs || appData.catalogs);
-appData.adventClaims = Array.isArray(cached.adventClaims) ? cached.adventClaims.map(Number).filter(n => n >= 5 && n <= 25) : [];
+appData.adventClaims = [...new Set([...(Array.isArray(cached.adventClaims) ? cached.adventClaims.map(Number).filter(n => n >= 5 && n <= 25) : []), ...getLocalAdventClaims(user.uid)])].sort((a,b)=>a-b);
 appData.adventResetVersion = Number(cached.adventResetVersion) || DROP_ADVENT_RESET_VERSION;
 ensureStarterCards();
 if (appData.isAdmin) applyAdminMode(true);
@@ -1776,27 +1809,58 @@ function saveAppData() {
     adventResetVersion: DROP_ADVENT_RESET_VERSION,
     clientUpdatedAt
   };
-  // Sauvegarde locale synchrone avant toute opération réseau : elle survit à la fermeture de l'onglet.
+  const localSnapshot = {
+    username: appData.currentUser.username,
+    ...userData,
+    _dropPendingFirebase: true
+  };
+  // Copie locale immédiate : ne dépend pas du réseau et reste marquée
+  // jusqu'à la confirmation effective de Firebase.
   try { localStorage.setItem('drop2027_daily_games_' + uid, JSON.stringify(userData.dailyGames)); } catch (_) {}
   try { localStorage.setItem('drop2027_advent_claims_' + uid, JSON.stringify(userData.adventClaims)); } catch (_) {}
-  try {
-    localStorage.setItem('drop2027_profile_' + uid, JSON.stringify({
-      username: appData.currentUser.username, ...userData
-    }));
-  } catch (_) {}
+  try { localStorage.setItem('drop2027_profile_' + uid, JSON.stringify(localSnapshot)); } catch (_) {}
   updateUI();
 
-  // Sérialise les écritures pour qu'une sauvegarde lente ne puisse pas écraser une action plus récente.
-  const write = profileSaveQueue.catch(() => {}).then(() =>
-    db.ref('users/' + uid).update(userData)
-  );
+  const isPermanentFirebaseError = err => !!(err && (err.code === 'PERMISSION_DENIED' || err.code === 'auth/unauthorized' || err.code === 'INVALID_ARGUMENT'));
+  const writeWithRetry = async () => {
+    let lastError;
+    const delays = [0, 900, 2200];
+    for (let attempt = 0; attempt < delays.length; attempt++) {
+      if (delays[attempt]) await new Promise(resolve => setTimeout(resolve, delays[attempt]));
+      try {
+        await withTimeout(db.ref('users/' + uid).update(userData), 12000, 'Délai dépassé pendant la sauvegarde Firebase.');
+        return true;
+      } catch (err) {
+        lastError = err;
+        if (isPermanentFirebaseError(err) || attempt === delays.length - 1) break;
+      }
+    }
+    throw lastError || new Error('Écriture Firebase impossible.');
+  };
+
+  // Les écritures sont sérialisées pour empêcher une ancienne sauvegarde
+  // lente d'écraser une action plus récente.
+  const write = profileSaveQueue.catch(() => {}).then(writeWithRetry);
   profileSaveQueue = write;
   return write.then(() => {
-    if (revision === profileSaveRevision) syncPublicCollection();
+    if (revision === profileSaveRevision) {
+      try {
+        const current = JSON.parse(localStorage.getItem('drop2027_profile_' + uid) || 'null');
+        if (current && Number(current.clientUpdatedAt) === clientUpdatedAt) {
+          current._dropPendingFirebase = false;
+          localStorage.setItem('drop2027_profile_' + uid, JSON.stringify(current));
+        }
+      } catch (_) {}
+      syncPublicCollection();
+    }
     return true;
   }).catch(err => {
     console.warn('Sauvegarde profil Firebase:', err);
-    if (revision === profileSaveRevision) showToast('⚠️ Sauvegarde serveur impossible. Tes données restent en attente sur cet appareil.', 'error');
+    if (revision === profileSaveRevision) {
+      const code = err && err.code ? String(err.code) : 'erreur inconnue';
+      const detail = err && err.message ? String(err.message) : 'Firebase a refusé la sauvegarde';
+      showToast('⚠️ Sauvegarde en attente (' + code + '). ' + detail, 'error');
+    }
     return false;
   });
 }
@@ -2533,16 +2597,12 @@ container.appendChild(p);
 
 function triggerAnnihilation() {
 const vp = document.getElementById('viewport');
-vp.classList.add('annihilate');
+if (vp) vp.classList.add('annihilate');
 setTimeout(() => {
-vp.classList.remove('annihilate');
-appData.isAdmin = true;
-appData.credits = 999999999;
-Object.keys(appData.catalogs).forEach(cat => {
-appData.catalogs[cat].forEach(i => i.unlocked = true);
-});
-saveAppData();
-showToast('💥 ACCÈS ADMINISTRATEUR SUPRÊME DÉBLOQUÉ !', 'success');
+if (vp) vp.classList.remove('annihilate');
+// Cette séquence est purement visuelle : une carte ne peut jamais attribuer
+// des droits administrateur, des crédits ou débloquer tout le catalogue.
+showToast('💥 SÉQUENCE SPÉCIALE DROP ! Les droits administrateur restent protégés.', 'success');
 }, 2500);
 }
 
@@ -3401,7 +3461,7 @@ function ensureDeviceMode(){
  const modal=document.getElementById('deviceModeModal');
  if(modal){modal.classList.add('active');modal.setAttribute('aria-hidden','false');}
 }
-const SHOP_IDS=[3001,3002,3003,3004,3005,3006,3007,3008,3009];
+const SHOP_IDS=[3001,3002,3003,3004,3005,3006,3007,3008,3009,3010];
 function renderShop(){
  const grid=document.getElementById('shopGrid'); if(!grid)return;
  const items=(appData.catalogs.boutique||[]).filter(x=>SHOP_IDS.includes(Number(x.id)));
@@ -3426,7 +3486,8 @@ const SHOP_DESCRIPTIONS={
  3006:'Objet cosmétique premium pour ton profil, réservé aux gros collectionneurs.',
  3007:'Titre collector ultra rare réservé à la boutique et conservé définitivement.',
  3008:'La pièce ultime de la boutique : carte collector exclusive à 10 000 crédits.',
- 3009:'Une carte unique portant le pseudo du joueur. Elle raconte son parcours dans DROP 2027 et déclenche une expérience collector de deux minutes lors de son déblocage.'
+ 3009:'Une carte unique portant le pseudo du joueur. Elle raconte son parcours dans DROP 2027 et déclenche une expérience collector de deux minutes lors de son déblocage.',
+ 3010:'La couronne ultime de DROP 2027. Une carte ultra rare réservée aux joueurs qui réunissent 20 000 crédits.'
 };
 
 /* ROUE DE LA CHANCE */
@@ -3912,7 +3973,7 @@ function bootEntrySequence(){
 window.addEventListener('load',()=>{setTimeout(bootEntrySequence,250);setInterval(()=>{if(activeCategory==='noel'||activeCategory==='newyear')renderCatalogGrid();},60000);});
 
 
-/* UPDATE 65 — PERSISTANCE AVENT, CARTES MASQUÉES ET ANIMATIONS */
+/* UPDATE 66 — SAUVEGARDE ROBUSTE, REPRISE LOCALE ET PERSISTANCE AVENT */
 const DROP_ADVENT_START=Date.UTC(2026,11,5),DROP_ADVENT_END=Date.UTC(2026,11,25);
 function getAdventParisDay(){const p=getParisClock();return {stamp:Date.UTC(p.year,p.month-1,p.day),day:p.day,month:p.month,year:p.year};}
 function renderAdventCalendar(){
@@ -3943,7 +4004,7 @@ function claimAdventDay(day){
  const claims=new Set((appData.adventClaims||[]).map(Number));
  if(claims.has(day))return showToast('Cette case a déjà été ouverte.','info');
  // Le calendrier possède son propre état : une ancienne carte déjà obtenue reste dans le classeur sans bloquer la case réinitialisée.
- claims.add(day);appData.adventClaims=[...claims].sort((a,b)=>a-b);
+ claims.add(day);appData.adventClaims=[...claims].sort((a,b)=>a-b);saveLocalAdventClaim(uid,day);
  const alreadyOwned=!!card.unlocked;
  if(!alreadyOwned)card.unlocked=true;
  let bonusAwarded=false;
@@ -3991,5 +4052,73 @@ function initDropSnow(){
 window.addEventListener('load',()=>{initDropSnow();renderAdventCalendar();});
 
 </script>
+
+<div id="dropNewYearOverlay" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Célébration du Nouvel An 2027">
+  <div class="ny-stars"></div>
+  <div class="ny-fireworks" id="dropNewYearFireworks"></div>
+  <div class="ny-content">
+    <div class="ny-kicker">✨ UN NOUVEAU CHAPITRE COMMENCE ✨</div>
+    <div class="ny-title">BONNE ANNÉE</div>
+    <div class="ny-year">2027</div>
+    <p class="ny-sub">Toute l'équipe DROP te souhaite une année remplie de surprises, de belles collections et de moments inoubliables.</p>
+    <button class="ny-close" type="button" onclick="closeDropNewYearCelebration()">ENTRER DANS DROP 2027 ✨</button>
+  </div>
+</div>
+
+
+<script id="drop2027-newyear-celebration-js">
+(function(){
+  let dropNYTimer=null, dropNYCheck=null;
+  const target=Date.UTC(2027,0,1,0,0,0);
+  function parisStamp(){
+    try{
+      const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(new Date());
+      const v=Object.fromEntries(parts.map(p=>[p.type,p.value]));
+      return Date.UTC(+v.year,+v.month-1,+v.day,+v.hour,+v.minute,+v.second);
+    }catch(_){return Date.now();}
+  }
+  function celebrationKey(){
+    const uid=(typeof appData!=='undefined'&&appData.currentUser&&appData.currentUser.uid)||'';
+    return uid?'drop2027_newyear_celebration_2027_'+uid:'';
+  }
+  function burst(container){
+    if(!container)return;
+    const colors=['#fff7ad','#fde047','#f0abfc','#67e8f9','#fb7185','#c4b5fd'];
+    const x=8+Math.random()*84,y=12+Math.random()*62,color=colors[Math.floor(Math.random()*colors.length)];
+    const ring=document.createElement('i');ring.className='ny-ring';ring.style.left=x+'%';ring.style.top=y+'%';ring.style.setProperty('--ny-color',color);container.appendChild(ring);setTimeout(()=>ring.remove(),1400);
+    for(let i=0;i<34;i++){
+      const dot=document.createElement('i');dot.className='ny-burst';dot.style.left=x+'%';dot.style.top=y+'%';dot.style.setProperty('--ny-color',color);
+      const a=(Math.PI*2*i/34)+(Math.random()-.5)*.12,dist=45+Math.random()*125;
+      dot.style.setProperty('--ny-x',(Math.cos(a)*dist)+'px');dot.style.setProperty('--ny-y',(Math.sin(a)*dist)+'px');
+      dot.style.animationDelay=(Math.random()*.16)+'s';container.appendChild(dot);setTimeout(()=>dot.remove(),2100);
+    }
+  }
+  function show(){
+    const key=celebrationKey();if(!key)return;
+    try{if(localStorage.getItem(key)==='1')return;localStorage.setItem(key,'1');}catch(_){}
+    const overlay=document.getElementById('dropNewYearOverlay'),fx=document.getElementById('dropNewYearFireworks');
+    if(!overlay||!fx)return;
+    overlay.classList.add('active');overlay.setAttribute('aria-hidden','false');
+    for(let i=0;i<7;i++)setTimeout(()=>burst(fx),i*330);
+    dropNYTimer=setInterval(()=>burst(fx),620);
+    setTimeout(()=>{if(dropNYTimer){clearInterval(dropNYTimer);dropNYTimer=null;}},18000);
+  }
+  window.closeDropNewYearCelebration=function(){
+    const overlay=document.getElementById('dropNewYearOverlay');if(overlay){overlay.classList.remove('active');overlay.setAttribute('aria-hidden','true');}
+    if(dropNYTimer){clearInterval(dropNYTimer);dropNYTimer=null;}
+  };
+  function check(){
+    if(parisStamp()<target)return;
+    if(!celebrationKey())return;
+    if(dropNYCheck){clearInterval(dropNYCheck);dropNYCheck=null;}
+    show();
+  }
+  window.addEventListener('load',function(){
+    check();
+    if(!dropNYCheck)dropNYCheck=setInterval(check,1000);
+  });
+})();
+</script>
+
 </body>
 </html>
