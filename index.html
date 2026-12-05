@@ -1575,6 +1575,8 @@ const snapshot = await withTimeout(userRef.once('value'), 5000, 'La base de donn
 if (token !== profileLoadToken || !auth.currentUser || auth.currentUser.uid !== user.uid) return true;
 
 let data = snapshot.val();
+// Conserve séparément le registre confirmé par Firebase avant toute récupération du cache local.
+let firebaseAdventClaims = Array.isArray(data && data.adventClaims) ? [...new Set(data.adventClaims.map(Number).filter(n => n >= 5 && n <= 25))].sort((a,b)=>a-b) : [];
 if (!data) {
 const fId = fallbackFriendId;
 const freshCatalogs = normalizeCatalogs(CATALOGS);
@@ -1614,6 +1616,8 @@ try {
     recoveredLocalSnapshot = true;
   }
 } catch (_) {}
+// Un ancien cache local ne peut pas déclarer une case récupérée sans validation serveur.
+data.adventClaims = firebaseAdventClaims;
 
 // Réinitialisation unique des cases, sans effacer les cartes déjà présentes dans le classeur.
 if (Number(data.adventResetVersion || 0) < DROP_ADVENT_RESET_VERSION) {
@@ -1649,10 +1653,9 @@ try {
 // Les droits administrateur ne proviennent jamais du profil modifiable par le joueur.
 appData.isAdmin = isAdminEmail;
 appData.catalogs = normalizeCatalogs(data.catalogs);
-appData.adventClaims = Array.isArray(data.adventClaims) ? data.adventClaims.map(Number).filter(n => n >= 5 && n <= 25) : [];
-// Fusionne le registre local dédié avec Firebase : une case déjà récupérée
-// sur cet appareil ne redevient pas disponible à cause d'une écriture réseau ratée.
-appData.adventClaims = [...new Set([...appData.adventClaims, ...getLocalAdventClaims(user.uid)])].sort((a,b)=>a-b);
+// Firebase est la source de vérité : un ancien marqueur local ne doit jamais
+// bloquer une case dont la transaction n'a pas été validée sur le compte.
+appData.adventClaims = Array.isArray(data.adventClaims) ? [...new Set(data.adventClaims.map(Number).filter(n => n >= 5 && n <= 25))].sort((a,b)=>a-b) : [];
 appData.adventResetVersion = Number(data.adventResetVersion) || DROP_ADVENT_RESET_VERSION;
 ensureStarterCards();
 if (appData.isAdmin) {
@@ -1670,7 +1673,7 @@ try {
 appData.hubTasks = (data.hubTasks && typeof data.hubTasks === 'object') ? data.hubTasks : {date:'', done:{}};
 appData.freeDrops = Math.max(0, Number(data.freeDrops) || 0);
 appData.dailyBonusDate = String(data.dailyBonusDate || '');
-appData.adventClaims = [...new Set([...(Array.isArray(data.adventClaims) ? data.adventClaims.map(Number).filter(n => n >= 5 && n <= 25) : []), ...getLocalAdventClaims(user.uid)])].sort((a,b)=>a-b);
+appData.adventClaims = Array.isArray(data.adventClaims) ? [...new Set(data.adventClaims.map(Number).filter(n => n >= 5 && n <= 25))].sort((a,b)=>a-b) : [];
 appData.adventResetVersion = Number(data.adventResetVersion) || DROP_ADVENT_RESET_VERSION;
 appData.advent25BonusClaimed = data.advent25BonusClaimed === true;
 try { if(localStorage.getItem('drop2027_advent25_bonus_'+user.uid)==='1') appData.advent25BonusClaimed=true; } catch (_) {}
@@ -1702,7 +1705,7 @@ try { if (sessionStorage.getItem('drop2027_return_party') === '1') { sessionStor
 // Cache local pour que l'interface reste utilisable même si Firebase DB tombe
 // momentanément lors de la prochaine connexion.
 if (recoveredLocalSnapshot) {
-  appData.adventClaims = [...new Set([...(Array.isArray(data.adventClaims) ? data.adventClaims.map(Number).filter(n => n >= 5 && n <= 25) : []), ...getLocalAdventClaims(user.uid)])].sort((a,b)=>a-b);
+  appData.adventClaims = Array.isArray(data.adventClaims) ? [...new Set(data.adventClaims.map(Number).filter(n => n >= 5 && n <= 25))].sort((a,b)=>a-b) : [];
   saveAppData();
 } else {
   appData.clientUpdatedAt = Number(data.clientUpdatedAt) || 0;
@@ -4068,7 +4071,13 @@ async function claimAdventDay(day){
      const claims=Array.isArray(current.adventClaims)?current.adventClaims.map(Number):[];
      if(claims.includes(day))return;
      const catalogs=current.catalogs&&typeof current.catalogs==='object'?current.catalogs:JSON.parse(JSON.stringify(CATALOGS));
-     if(!Array.isArray(catalogs.noel))catalogs.noel=JSON.parse(JSON.stringify(CATALOGS.noel||[]));
+     const savedNoel=Array.isArray(catalogs.noel)?catalogs.noel:[];
+     const canonicalNoel=JSON.parse(JSON.stringify(CATALOGS.noel||[]));
+     // Répare les profils anciens/incomplets sans écraser leurs cartes ni leur état.
+     catalogs.noel=canonicalNoel.map(base=>{
+       const existing=savedNoel.find(c=>Number(c.id)===Number(base.id)||Number(c.adventDay)===Number(base.adventDay));
+       return existing?{...base,...existing,adventDay:base.adventDay}:base;
+     }).concat(savedNoel.filter(c=>!canonicalNoel.some(base=>Number(base.id)===Number(c.id)||Number(base.adventDay)===Number(c.adventDay))));
      const reward=catalogs.noel.find(c=>Number(c.adventDay)===day);
      if(!reward)return;
      wasAlreadyOwned=reward.unlocked===true;
