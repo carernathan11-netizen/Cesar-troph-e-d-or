@@ -1445,7 +1445,9 @@ isAdmin: false,
 catalogs: JSON.parse(JSON.stringify(CATALOGS)),
 dailyGames: {},
 hubTasks: {date:'', done:{}},
-freeDrops: 0
+freeDrops: 0,
+adventClaims: [],
+adventResetVersion: 2
 };
 
 let currentAuthMode = 'login';
@@ -1469,6 +1471,9 @@ toast.classList.remove('show');
 // AUTHENTIFICATION ROBUSTE : l'authentification ne doit JAMAIS être bloquée par la base de données.
 let authLoading = false;
 let profileLoadToken = 0;
+let profileSaveQueue = Promise.resolve();
+let profileSaveRevision = 0;
+const DROP_ADVENT_RESET_VERSION = 2;
 
 function withTimeout(promise, ms, label) {
 return Promise.race([
@@ -1491,6 +1496,9 @@ appData.catalogs = JSON.parse(JSON.stringify(CATALOGS));
 appData.redeemedCodes = [];
 appData.dailyGames = {};
 appData.hubTasks = {date:'', done:{}};
+appData.freeDrops = 0;
+appData.adventClaims = [];
+appData.adventResetVersion = DROP_ADVENT_RESET_VERSION;
 }
 
 function getLocalAdventClaims(uid){
@@ -1502,9 +1510,9 @@ function saveLocalAdventClaim(uid,day){
   try{localStorage.setItem('drop2027_advent_claims_'+uid,JSON.stringify([...claims]));}catch(_){ }
 }
 function mergeLocalAdventClaims(uid){
-  if(!uid||!appData.catalogs||!appData.catalogs.noel)return;
-  const claims=new Set(getLocalAdventClaims(uid));
-  appData.catalogs.noel.forEach(card=>{if(claims.has(Number(card.adventDay)))card.unlocked=true;});
+  // Conservée pour compatibilité avec les anciens appels : le calendrier est désormais indépendant du classeur.
+  if(!uid)return;
+  appData.adventClaims=getLocalAdventClaims(uid);
 }
 
 async function loadFirebaseUserProfile(user) {
@@ -1557,11 +1565,33 @@ catalogs: freshCatalogs,
 redeemedCodes: [],
 dailyGames: {},
 hubTasks: {date:'', done:{}},
-freeDrops: 0
+freeDrops: 0,
+adventClaims: [],
+adventResetVersion: DROP_ADVENT_RESET_VERSION,
+clientUpdatedAt: Date.now()
 };
 
 // Écriture non bloquante : une panne de Realtime Database ne déconnecte pas le joueur.
-userRef.set(data).catch(err => console.warn('Création profil DB:', err));
+await withTimeout(userRef.set(data), 8000, 'Impossible de créer le profil dans Firebase.');
+}
+
+// Une fermeture immédiate peut arriver avant la fin d'une écriture réseau.
+// Le cache local horodaté permet de rejouer uniquement une sauvegarde plus récente.
+let recoveredLocalSnapshot = false;
+try {
+  const cachedForRecovery = JSON.parse(localStorage.getItem('drop2027_profile_' + user.uid) || 'null');
+  if (cachedForRecovery && Number(cachedForRecovery.clientUpdatedAt || 0) > Number(data.clientUpdatedAt || 0)) {
+    data = {...data, ...cachedForRecovery};
+    recoveredLocalSnapshot = true;
+  }
+} catch (_) {}
+
+// Réinitialisation unique des cases, sans effacer les cartes déjà présentes dans le classeur.
+if (Number(data.adventResetVersion || 0) < DROP_ADVENT_RESET_VERSION) {
+  data.adventClaims = [];
+  data.adventResetVersion = DROP_ADVENT_RESET_VERSION;
+  try { localStorage.setItem('drop2027_advent_claims_' + user.uid, '[]'); } catch (_) {}
+  await userRef.update({adventClaims: [], adventResetVersion: DROP_ADVENT_RESET_VERSION}).catch(err => console.warn('Réinitialisation calendrier Avent:', err));
 }
 
 appData.currentUser.username = data.username || appData.currentUser.username;
@@ -1589,7 +1619,8 @@ try {
 }
 appData.isAdmin = data.isAdmin === true || isAdminEmail;
 appData.catalogs = normalizeCatalogs(data.catalogs);
-mergeLocalAdventClaims(user.uid);
+appData.adventClaims = Array.isArray(data.adventClaims) ? data.adventClaims.map(Number).filter(n => n >= 5 && n <= 25) : [];
+appData.adventResetVersion = Number(data.adventResetVersion) || DROP_ADVENT_RESET_VERSION;
 ensureStarterCards();
 if (appData.isAdmin) {
   Object.keys(appData.catalogs).forEach(cat => (appData.catalogs[cat] || []).forEach(c => c.unlocked = true));
@@ -1605,6 +1636,8 @@ try {
 } catch (_) {}
 appData.hubTasks = (data.hubTasks && typeof data.hubTasks === 'object') ? data.hubTasks : {date:'', done:{}};
 appData.freeDrops = Math.max(0, Number(data.freeDrops) || 0);
+appData.adventClaims = Array.isArray(data.adventClaims) ? data.adventClaims.map(Number).filter(n => n >= 5 && n <= 25) : [];
+appData.adventResetVersion = Number(data.adventResetVersion) || DROP_ADVENT_RESET_VERSION;
 appData.advent25BonusClaimed = data.advent25BonusClaimed === true;
 try { if(localStorage.getItem('drop2027_advent25_bonus_'+user.uid)==='1') appData.advent25BonusClaimed=true; } catch (_) {}
 personalizePlayerCard();
@@ -1631,11 +1664,19 @@ try { if (sessionStorage.getItem('drop2027_return_party') === '1') { sessionStor
 
 // Cache local pour que l'interface reste utilisable même si Firebase DB tombe
 // momentanément lors de la prochaine connexion.
-mergeLocalAdventClaims(user.uid);
-try { localStorage.setItem('drop2027_profile_' + user.uid, JSON.stringify({
-username: appData.currentUser.username, credits: appData.credits, friendId: appData.friendId,
-friends: appData.friends, isAdmin: appData.isAdmin, catalogs: appData.catalogs, redeemedCodes: appData.redeemedCodes, dailyGames: appData.dailyGames, hubTasks: appData.hubTasks
-})); } catch (_) {}
+if (recoveredLocalSnapshot) {
+  appData.adventClaims = Array.isArray(data.adventClaims) ? data.adventClaims : [];
+  saveAppData();
+} else {
+  appData.clientUpdatedAt = Number(data.clientUpdatedAt) || 0;
+  try { localStorage.setItem('drop2027_profile_' + user.uid, JSON.stringify({
+    username: appData.currentUser.username, credits: appData.credits, friendId: appData.friendId,
+    friends: appData.friends, isAdmin: appData.isAdmin, catalogs: appData.catalogs, redeemedCodes: appData.redeemedCodes,
+    dailyGames: appData.dailyGames, hubTasks: appData.hubTasks, freeDrops: appData.freeDrops || 0,
+    adventClaims: appData.adventClaims, adventResetVersion: DROP_ADVENT_RESET_VERSION,
+    advent25BonusClaimed: appData.advent25BonusClaimed === true, clientUpdatedAt: appData.clientUpdatedAt
+  })); } catch (_) {}
+}
 
 return true;
 } catch (error) {
@@ -1651,7 +1692,8 @@ appData.friendId = cached.friendId || fallbackFriendId;
 appData.friends = Array.isArray(cached.friends) ? cached.friends : [];
 appData.isAdmin = cached.isAdmin === true || isAdminEmail;
 appData.catalogs = normalizeCatalogs(cached.catalogs || appData.catalogs);
-mergeLocalAdventClaims(user.uid);
+appData.adventClaims = Array.isArray(cached.adventClaims) ? cached.adventClaims.map(Number).filter(n => n >= 5 && n <= 25) : [];
+appData.adventResetVersion = Number(cached.adventResetVersion) || DROP_ADVENT_RESET_VERSION;
 ensureStarterCards();
 if (appData.isAdmin) applyAdminMode(true);
 appData.redeemedCodes = Array.isArray(cached.redeemedCodes) ? cached.redeemedCodes : [];
@@ -1714,26 +1756,49 @@ const publicCards = buildPublicCollection();
 return db.ref('public_collections/' + appData.currentUser.uid).set(publicCards).catch(err => console.warn('Collection publique:', err));
 }
 function saveAppData() {
-if (appData.currentUser) {
-try { localStorage.setItem('drop2027_daily_games_' + appData.currentUser.uid, JSON.stringify(appData.dailyGames || {})); } catch (_) {}
-try { localStorage.setItem('drop2027_advent_claims_' + appData.currentUser.uid, JSON.stringify((appData.catalogs.noel||[]).filter(c=>c.unlocked&&c.adventDay).map(c=>Number(c.adventDay)))); } catch (_) {}
-try { localStorage.setItem('drop2027_profile_' + appData.currentUser.uid, JSON.stringify({username:appData.currentUser.username,credits:appData.credits,friendId:appData.friendId,friends:appData.friends,isAdmin:appData.isAdmin,catalogs:appData.catalogs,redeemedCodes:appData.redeemedCodes,dailyGames:appData.dailyGames,hubTasks:appData.hubTasks,freeDrops:appData.freeDrops||0,advent25BonusClaimed:appData.advent25BonusClaimed===true})); } catch (_) {}
-const userData = {
-credits: appData.credits,
-catalogs: appData.catalogs,
-friends: appData.friends,
-friendId: appData.friendId,
-isAdmin: appData.isAdmin,
-redeemedCodes: appData.redeemedCodes,
-dailyGames: appData.dailyGames,
-hubTasks: appData.hubTasks,
-freeDrops: appData.freeDrops || 0,
-advent25BonusClaimed: appData.advent25BonusClaimed === true
-};
-db.ref('users/' + appData.currentUser.uid).update(userData).catch(err => console.warn('Sauvegarde profil:', err));
-syncPublicCollection();
-}
-updateUI();
+  if (!appData.currentUser) { updateUI(); return Promise.resolve(false); }
+  const uid = appData.currentUser.uid;
+  const revision = ++profileSaveRevision;
+  const clientUpdatedAt = Math.max(Date.now(), Number(appData.clientUpdatedAt || 0) + 1);
+  appData.clientUpdatedAt = clientUpdatedAt;
+  const userData = {
+    credits: Number(appData.credits) || 0,
+    catalogs: appData.catalogs,
+    friends: appData.friends,
+    friendId: appData.friendId,
+    isAdmin: appData.isAdmin,
+    redeemedCodes: appData.redeemedCodes,
+    dailyGames: appData.dailyGames || {},
+    hubTasks: appData.hubTasks || {date:'',done:{}},
+    freeDrops: Math.max(0, Number(appData.freeDrops) || 0),
+    advent25BonusClaimed: appData.advent25BonusClaimed === true,
+    adventClaims: Array.isArray(appData.adventClaims) ? appData.adventClaims : [],
+    adventResetVersion: DROP_ADVENT_RESET_VERSION,
+    clientUpdatedAt
+  };
+  // Sauvegarde locale synchrone avant toute opération réseau : elle survit à la fermeture de l'onglet.
+  try { localStorage.setItem('drop2027_daily_games_' + uid, JSON.stringify(userData.dailyGames)); } catch (_) {}
+  try { localStorage.setItem('drop2027_advent_claims_' + uid, JSON.stringify(userData.adventClaims)); } catch (_) {}
+  try {
+    localStorage.setItem('drop2027_profile_' + uid, JSON.stringify({
+      username: appData.currentUser.username, ...userData
+    }));
+  } catch (_) {}
+  updateUI();
+
+  // Sérialise les écritures pour qu'une sauvegarde lente ne puisse pas écraser une action plus récente.
+  const write = profileSaveQueue.catch(() => {}).then(() =>
+    db.ref('users/' + uid).update(userData)
+  );
+  profileSaveQueue = write;
+  return write.then(() => {
+    if (revision === profileSaveRevision) syncPublicCollection();
+    return true;
+  }).catch(err => {
+    console.warn('Sauvegarde profil Firebase:', err);
+    if (revision === profileSaveRevision) showToast('⚠️ Sauvegarde serveur impossible. Tes données restent en attente sur cet appareil.', 'error');
+    return false;
+  });
 }
 
 function applyAdminMode(active) {
@@ -2549,7 +2614,8 @@ if (isAdminEmail) Object.keys(initialCatalogs).forEach(cat => initialCatalogs[ca
 // Ne bloque pas l'inscription sur une écriture DB qui pourrait être refusée.
 const initialData = {
 username: username || email.split('@')[0], credits: isAdminEmail ? 999999999 : 0,
-friendId: fId, friends: [], isAdmin: isAdminEmail, catalogs: initialCatalogs, redeemedCodes: []
+friendId: fId, friends: [], isAdmin: isAdminEmail, catalogs: initialCatalogs, redeemedCodes: [],
+ dailyGames: {}, hubTasks: {date:'',done:{}}, freeDrops: 0, adventClaims: [], adventResetVersion: DROP_ADVENT_RESET_VERSION, clientUpdatedAt: Date.now()
 };
 
 appData.currentUser = { email: u.email || email, username: initialData.username, uid: u.uid };
@@ -3121,11 +3187,24 @@ async function acceptAdminGift(tradeId){
   } else {
     const amount=Math.max(0,Math.floor(Number(t.creditAmount)||0));
     if(!amount)throw new Error('Montant de crédits invalide.');
-    appData.credits+=amount;
-    await withTimeout(db.ref('users/'+appData.currentUser.uid+'/credits').set(appData.credits),8000,'Firebase ne répond pas pour tes crédits.');
-    await withTimeout(ref.update({status:'accepted',acceptedAt:firebase.database.ServerValue.TIMESTAMP}),8000,'Firebase ne répond pas pour valider le cadeau.');
+    // Crédit idempotent : si la mise à jour du statut du cadeau échoue, une nouvelle tentative
+    // ne peut pas créditer le même cadeau une deuxième fois.
+    await profileSaveQueue.catch(()=>{});
+    const userRef=db.ref('users/'+appData.currentUser.uid);
+    const tx=await withTimeout(userRef.transaction(current=>{
+      if(!current)return;
+      const claimed=current.claimedAdminGifts||{};
+      if(claimed[tradeId])return current;
+      current.credits=(Number(current.credits)||0)+amount;
+      current.claimedAdminGifts={...claimed,[tradeId]:true};
+      return current;
+    }),10000,'Firebase ne répond pas pour créditer le cadeau.');
+    if(!tx.committed)throw new Error('Le cadeau n’a pas pu être crédité.');
+    const savedProfile=tx.snapshot.val()||{};
+    appData.credits=Math.max(0,Number(savedProfile.credits)||0);
+    await withTimeout(ref.update({status:'accepted',acceptedAt:firebase.database.ServerValue.TIMESTAMP}),8000,'Crédits enregistrés, mais impossible de valider le statut du cadeau. Réessaie sans risque de doublon.');
     if(t.senderUid) db.ref('trade_outbox/'+t.senderUid+'/'+tradeId).update({status:'accepted',acceptedAt:firebase.database.ServerValue.TIMESTAMP}).catch(()=>{});
-    saveAppData(); showToast('👑 Cadeau récupéré : +'+amount.toLocaleString()+' crédits !','success');
+    await saveAppData(); showToast('👑 Cadeau récupéré : +'+amount.toLocaleString()+' crédits !','success');
   }
   delete tradeInboxCache[tradeId]; renderTradePanel();
  }catch(err){showToast('❌ Impossible de récupérer le cadeau : '+(err&&err.message?err.message:'erreur'),'error');}
@@ -3839,14 +3918,15 @@ function getAdventParisDay(){const p=getParisClock();return {stamp:Date.UTC(p.ye
 function renderAdventCalendar(){
  const grid=document.getElementById('adventGrid');if(!grid)return;
  const now=getAdventParisDay(),progress=document.getElementById('adventProgressFill'),label=document.getElementById('adventProgressLabel'),counter=document.getElementById('adventCountdown');
- const cards=(appData.catalogs&&appData.catalogs.noel)||[];let claimed=0;
- for(let day=5;day<=25;day++){const card=cards.find(c=>Number(c.adventDay)===day);if(card&&card.unlocked)claimed++;}
+ const cards=(appData.catalogs&&appData.catalogs.noel)||[];const claimedDays=new Set((appData.adventClaims||[]).map(Number));let claimed=claimedDays.size;
+ for(let day=5;day<=25;day++){if(!cards.some(c=>Number(c.adventDay)===day))claimedDays.delete(day);}
+ claimed=claimedDays.size;
  if(progress)progress.style.width=(claimed/21*100)+'%';if(label)label.textContent=claimed+' / 21 cases ouvertes';
  if(counter){if(now.stamp<DROP_ADVENT_START)counter.textContent='Ouverture dans '+Math.ceil((DROP_ADVENT_START-now.stamp)/86400000)+' jour(s)';else if(now.stamp<=DROP_ADVENT_END)counter.textContent='🎁 Le calendrier est ouvert — '+(26-now.day)+' jour(s) avant Noël';else counter.textContent='✨ Le calendrier de l’Avent est terminé';}
  grid.innerHTML='';
  for(let day=5;day<=25;day++){
   const card=cards.find(c=>Number(c.adventDay)===day);if(!card)continue;
-  const isClaimed=!!card.unlocked,available=now.stamp>=Date.UTC(2026,11,day)&&now.stamp<=DROP_ADVENT_END&&!isClaimed;
+  const isClaimed=claimedDays.has(day),available=now.stamp>=Date.UTC(2026,11,day)&&now.stamp<=DROP_ADVENT_END&&!isClaimed;
   const future=now.stamp<Date.UTC(2026,11,day),isFinal=day===25;
   const btn=document.createElement('button');btn.type='button';btn.className='advent-door '+(isClaimed?'claimed':available?'available':'locked')+(isFinal?' final':'');btn.disabled=!available;
   const icon=isClaimed?'✓':future?'🔒':isFinal?'👑':'🎁';
@@ -3860,21 +3940,26 @@ function claimAdventDay(day){
  if(!appData.currentUser)return showToast('🔐 Connecte-toi pour récupérer ta surprise.','error');
  const card=(appData.catalogs.noel||[]).find(c=>Number(c.adventDay)===day);if(!card)return showToast('La récompense de cette case est introuvable.','error');
  const uid=appData.currentUser.uid;
- if(card.unlocked||getLocalAdventClaims(uid).includes(day))return showToast('Cette case a déjà été ouverte.','info');
- // Écriture locale immédiate : la case reste acquise même si le navigateur est fermé avant la réponse Firebase.
- card.unlocked=true;saveLocalAdventClaim(uid,day);
+ const claims=new Set((appData.adventClaims||[]).map(Number));
+ if(claims.has(day))return showToast('Cette case a déjà été ouverte.','info');
+ // Le calendrier possède son propre état : une ancienne carte déjà obtenue reste dans le classeur sans bloquer la case réinitialisée.
+ claims.add(day);appData.adventClaims=[...claims].sort((a,b)=>a-b);
+ const alreadyOwned=!!card.unlocked;
+ if(!alreadyOwned)card.unlocked=true;
+ let bonusAwarded=false;
  if(day===25){
   const bonusKey='drop2027_advent25_bonus_'+uid;
   let alreadyPaid=appData.advent25BonusClaimed===true;
   try{alreadyPaid=alreadyPaid||localStorage.getItem(bonusKey)==='1';}catch(_){}
-  if(!alreadyPaid){appData.credits+=2500;appData.advent25BonusClaimed=true;try{localStorage.setItem(bonusKey,'1');}catch(_){} }
+  if(!alreadyPaid){appData.credits+=2500;appData.advent25BonusClaimed=true;bonusAwarded=true;try{localStorage.setItem(bonusKey,'1');}catch(_){} }
  }
  saveAppData();renderAdventCalendar();renderCatalogGrid();
- if(day===25){showAdventFinalReward();}
- else showAdventOpenReward(card);
+ if(day===25){showAdventFinalReward(alreadyOwned,bonusAwarded);}
+ else showAdventOpenReward(card,alreadyOwned);
 }
-function showAdventOpenReward(card){
+function showAdventOpenReward(card,alreadyOwned=false){
  const overlay=document.getElementById('adventOpenReward');if(!overlay)return;
+ const sub=overlay.querySelector('.advent-open-sub');if(sub)sub.textContent=alreadyOwned?'Cette carte était déjà dans ton classeur : aucune copie supplémentaire n’a été créée.':'Ta nouvelle carte a été ajoutée à ton classeur.';
  const rarity={common:'BASIQUE',rare:'RARE',epic:'ÉPIQUE',legendary:'LÉGENDAIRE',ultra:'ULTRA RARE'};
  document.getElementById('adventOpenEmoji').textContent=card.emoji||'🎁';
  document.getElementById('adventOpenName').textContent=card.name||'Surprise de Noël';
@@ -3884,8 +3969,11 @@ function showAdventOpenReward(card){
  const confetti=document.getElementById('adventOpenConfetti');if(confetti){confetti.innerHTML='';for(let i=0;i<54;i++){const bit=document.createElement('i');bit.style.left=(Math.random()*100)+'%';bit.style.animationDelay=(Math.random()*.8)+'s';bit.style.animationDuration=(2.3+Math.random()*1.8)+'s';bit.style.setProperty('--x',(Math.random()*180-90)+'px');confetti.appendChild(bit);}}
 }
 function closeAdventOpenReward(){const overlay=document.getElementById('adventOpenReward');if(overlay){overlay.classList.remove('active');overlay.setAttribute('aria-hidden','true');}}
-function showAdventFinalReward(){
+function showAdventFinalReward(alreadyOwned=false,bonusAwarded=false){
  const overlay=document.getElementById('adventFinalReward');if(!overlay)return;
+ const creditLine=overlay.querySelector('.advent-reward-credits'),message=overlay.querySelector('.advent-reward-card p');
+ if(creditLine)creditLine.textContent=bonusAwarded?'🪙 +2 500 CRÉDITS':'🪙 BONUS DÉJÀ RÉCUPÉRÉ';
+ if(message)message.textContent=bonusAwarded?'La magie de Noël vient de frapper ton compte DROP.':(alreadyOwned?'La carte était déjà dans ton classeur et le bonus de crédits avait déjà été versé.':'La carte est dans ton classeur. Le bonus de crédits avait déjà été versé.');
  overlay.classList.add('active');overlay.setAttribute('aria-hidden','false');
  const confetti=overlay.querySelector('.advent-reward-confetti');if(confetti){confetti.innerHTML='';for(let i=0;i<64;i++){const bit=document.createElement('i');bit.style.left=(Math.random()*100)+'%';bit.style.animationDelay=(Math.random()*1.4)+'s';bit.style.animationDuration=(2.6+Math.random()*2)+'s';bit.style.setProperty('--x',(Math.random()*180-90)+'px');bit.style.transform='rotate('+(Math.random()*360)+'deg)';confetti.appendChild(bit);}}
  try{const audio=document.getElementById('customMusicAudio');if(audio&&gameMusicEnabled){audio.volume=.55;audio.play().catch(()=>{});}}catch(_){}
