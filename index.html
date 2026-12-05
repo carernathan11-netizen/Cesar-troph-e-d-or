@@ -1425,7 +1425,7 @@ boutique: [
 ]
 };
 
-let activeCategory = 'starter';
+let activeCategory = '__owned';
 const NEW_CARD_IDS = new Set([6301,6302,6303,6304,6305,6306,6307,6308,1900,1901,1902,1903,1904,1905,1906,1907,1908,1909,1910,1911,1912,1921,1922,1923,1924,1925,1926,1927,1928,1929,1930,1931,1932,601,602,603,604,605,606,607,608,609,610,611,612,613,614,615,701,702,703,704,705,706,707,708,709,710,711,712,713,714,715,801,802,803,804,805,806,807,808,809,810,811,812,813,814,815,901,902,903,904,905,906,907,908,909,910,911,912,913,914,915,1001,1002,1003,1004,1005,1006,1007,1008,1009,1010,1011,1012,1013,1014,1015,1016,1017,1018,1019,1020,1021,1022,1023,1024,1025,1026,1027,1028,1029,1030,1031,1032,1033,1034,1035,1036,1037,1038,1039,1040,1041,1042,1043,1044,1045,1046,1047,1048,1049,1050,1101,1102,1103,1104,1105,1106,1107,1108,1201,1202,1203,1204,1205,1206,1207,1208,1301,1302,1303,1304,1305,1306,1307,1308,1401,1402,1403,1404,1405,1406,1407,1408,1501,1502,1503,1504,1505,1506,1507,1508,1601,1602,1603,1604,1605,1606,1607,1608,1701,1702,1703,1704,1705,1706,1707,1708,1801,1802,1803,1804,1805,1806,1807,1808]);
 const CATEGORY_LABELS = {blockus:'🚧 BLOCUS — ACTUALITÉ LYCÉENNE',noel:'🎄 Noël — SAISON DES FÊTES',newyear:'🎆 Premier de l’an 2027',tiktok:'📱 TikTok Trends',memes:'🎭 Pop Culture & Mèmes',gaming:'🎮 Gaming & Tech',football:'⚽ Football',cinema:'🎬 Cinéma',space:'🚀 Espace',animals:'🐾 Animaux',food:'🍕 Food',bureaucratie:'📄 Bureaucratie',objetsinutiles:'🪨 Objets Inutiles',vacancescatastrophe:'🏖️ Vacances Catastrophe',internetbizarre:'🌐 Internet Bizarre',cantine:'🍟 Cantine',lycee:'🏫 Vie au lycée',grosfail:'💀 Gros Fails',objetsmaudits:'🧿 Objets Maudits',situations:'😵 Situations Gênantes',mauvaisesidees:'💡 Mauvaises Idées',parents:'👨‍👩‍👦 Parents',transports:'🚌 Transports Maudits',reunion:'💻 Réunions',fillesreloues:'👩‍🎓 Filles Inoubliables',mecsrelous:'👨‍🎓 Mecs Inoubliables',boutique:'🛍️ Boutique',starter:'🧩 Départ',secret:'⚡ Ultra Rares'};
 function canonicalCardRarity(cat, item) {
@@ -1524,6 +1524,7 @@ appData.hubTasks = {date:'', done:{}};
 appData.freeDrops = 0;
 appData.adventClaims = [];
 appData.adventResetVersion = DROP_ADVENT_RESET_VERSION;
+appData.dailyBonusDate = '';
 }
 
 function getLocalAdventClaims(uid){
@@ -1668,11 +1669,15 @@ try {
 } catch (_) {}
 appData.hubTasks = (data.hubTasks && typeof data.hubTasks === 'object') ? data.hubTasks : {date:'', done:{}};
 appData.freeDrops = Math.max(0, Number(data.freeDrops) || 0);
+appData.dailyBonusDate = String(data.dailyBonusDate || '');
 appData.adventClaims = [...new Set([...(Array.isArray(data.adventClaims) ? data.adventClaims.map(Number).filter(n => n >= 5 && n <= 25) : []), ...getLocalAdventClaims(user.uid)])].sort((a,b)=>a-b);
 appData.adventResetVersion = Number(data.adventResetVersion) || DROP_ADVENT_RESET_VERSION;
 appData.advent25BonusClaimed = data.advent25BonusClaimed === true;
 try { if(localStorage.getItem('drop2027_advent25_bonus_'+user.uid)==='1') appData.advent25BonusClaimed=true; } catch (_) {}
 personalizePlayerCard();
+// À chaque chargement de profil, ouvrir directement « Mes cartes » une fois les données hydratées.
+activeCategory='__owned';
+document.querySelectorAll('.binder-tab').forEach(t=>t.classList.toggle('active',(t.getAttribute('onclick')||'').includes("switchCategory('__owned'")));
 // Réindexe immédiatement les cartes échangeables existantes pour les amis.
 syncPublicCollection();
 
@@ -1705,7 +1710,7 @@ if (recoveredLocalSnapshot) {
     username: appData.currentUser.username, credits: appData.credits, friendId: appData.friendId,
     friends: appData.friends, isAdmin: appData.isAdmin, catalogs: appData.catalogs, redeemedCodes: appData.redeemedCodes,
     dailyGames: appData.dailyGames, hubTasks: appData.hubTasks, freeDrops: appData.freeDrops || 0,
-    adventClaims: appData.adventClaims, adventResetVersion: DROP_ADVENT_RESET_VERSION,
+    dailyBonusDate: appData.dailyBonusDate || '', adventClaims: appData.adventClaims, adventResetVersion: DROP_ADVENT_RESET_VERSION,
     advent25BonusClaimed: appData.advent25BonusClaimed === true, clientUpdatedAt: appData.clientUpdatedAt
   })); } catch (_) {}
 }
@@ -1733,6 +1738,7 @@ appData.redeemedCodes = Array.isArray(cached.redeemedCodes) ? cached.redeemedCod
 appData.dailyGames = (cached.dailyGames && typeof cached.dailyGames === 'object') ? cached.dailyGames : {};
 try { const localLedger = JSON.parse(localStorage.getItem('drop2027_daily_games_' + user.uid) || '{}'); appData.dailyGames = {...appData.dailyGames, ...localLedger}; } catch (_) {}
 appData.hubTasks = (cached.hubTasks && typeof cached.hubTasks === 'object') ? cached.hubTasks : {date:'', done:{}};
+appData.dailyBonusDate = String(cached.dailyBonusDate || '');
 appData.advent25BonusClaimed = cached.advent25BonusClaimed === true;
 try { if(localStorage.getItem('drop2027_advent25_bonus_'+user.uid)==='1') appData.advent25BonusClaimed=true; } catch (_) {}
 updateUI();
@@ -1807,6 +1813,7 @@ function saveAppData() {
     advent25BonusClaimed: appData.advent25BonusClaimed === true,
     adventClaims: Array.isArray(appData.adventClaims) ? appData.adventClaims : [],
     adventResetVersion: DROP_ADVENT_RESET_VERSION,
+    dailyBonusDate: String(appData.dailyBonusDate || ''),
     clientUpdatedAt
   };
   const localSnapshot = {
@@ -2001,11 +2008,55 @@ function renderHub(){
  const t=document.getElementById('hubTips'); if(t)t.innerHTML=tips.map(x=>'• '+x).join('<br>');
  renderGameAvailability();
 }
-function hubDailyBonus(){
+async function hubDailyBonus(){
  if(!appData.currentUser)return showToast('🔐 Connecte-toi pour récupérer le bonus.','error');
- const key='drop2027_daily_bonus_'+appData.currentUser.uid; const today=getLocalDayKey();
- if(localStorage.getItem(key)===today)return showToast('🎁 Bonus déjà récupéré aujourd’hui.','error');
- appData.credits+=75; localStorage.setItem(key,today); saveAppData(); showToast('🎁 +75 🪙 ! Bonus quotidien récupéré.','success');
+ const uid=appData.currentUser.uid;
+ const today=getParisDateKey();
+ const localKey='drop2027_daily_bonus_'+uid;
+ if(appData.dailyBonusDate===today || localStorage.getItem(localKey)===today){
+   return showToast('🎁 Bonus déjà récupéré aujourd’hui.','error');
+ }
+ const btn=[...document.querySelectorAll('button')].find(b=>(b.getAttribute('onclick')||'').includes('hubDailyBonus'));
+ if(btn)btn.disabled=true;
+ try{
+   const ref=db.ref('users/'+uid);
+   const txPromise=profileSaveQueue.catch(()=>{}).then(()=>withTimeout(ref.transaction(current=>{
+     if(!current)return;
+     if(String(current.dailyBonusDate||'')===today)return;
+     current.credits=(Number(current.credits)||0)+75;
+     current.dailyBonusDate=today;
+     current.clientUpdatedAt=Math.max(Date.now(),Number(current.clientUpdatedAt||0)+1);
+     return current;
+   },undefined,false),12000,'Firebase ne répond pas pour le bonus quotidien.'));
+   profileSaveQueue=txPromise.then(()=>true,()=>false);
+   const tx=await txPromise;
+   if(!tx.committed){
+     appData.dailyBonusDate=today;
+     try{localStorage.setItem(localKey,today);}catch(_){}
+     return showToast('🎁 Bonus déjà récupéré sur ce compte aujourd’hui.','error');
+   }
+   const saved=tx.snapshot.val()||{};
+   appData.credits=Math.max(0,Number(saved.credits)||0);
+   appData.dailyBonusDate=String(saved.dailyBonusDate||today);
+   appData.clientUpdatedAt=Number(saved.clientUpdatedAt)||Date.now();
+   try{localStorage.setItem(localKey,today);}catch(_){}
+   try{
+     const cache=JSON.parse(localStorage.getItem('drop2027_profile_'+uid)||'{}');
+     Object.assign(cache,{credits:appData.credits,dailyBonusDate:today,clientUpdatedAt:appData.clientUpdatedAt,_dropPendingFirebase:false});
+     localStorage.setItem('drop2027_profile_'+uid,JSON.stringify(cache));
+   }catch(_){}
+   updateUI();
+   showToast('🎁 +75 🪙 ! Bonus quotidien récupéré.','success');
+ }catch(err){
+   console.error('Bonus quotidien Firebase:',err);
+   showToast('❌ Bonus non récupéré : '+(err&&err.code?err.code+' · ':'')+(err&&err.message?err.message:'erreur Firebase'), 'error');
+ }finally{
+   if(btn)btn.disabled=false;
+ }
+}
+function getParisDateKey(){
+ const p=getParisClock();
+ return String(p.year)+'-'+String(p.month).padStart(2,'0')+'-'+String(p.day).padStart(2,'0');
 }
 
 function switchTab(id, btn) {
@@ -3996,28 +4047,80 @@ function renderAdventCalendar(){
   grid.appendChild(btn);
  }
 }
-function claimAdventDay(day){
- const now=getAdventParisDay();if(!Number.isInteger(day)||day<5||day>25||now.stamp<Date.UTC(2026,11,day)||now.stamp>DROP_ADVENT_END)return showToast('🎄 Cette case n’est pas encore disponible.','error');
+async function claimAdventDay(day){
+ const now=getAdventParisDay();
+ if(!Number.isInteger(day)||day<5||day>25||now.stamp<Date.UTC(2026,11,day)||now.stamp>DROP_ADVENT_END)
+   return showToast('🎄 Cette case n’est pas encore disponible.','error');
  if(!appData.currentUser)return showToast('🔐 Connecte-toi pour récupérer ta surprise.','error');
- const card=(appData.catalogs.noel||[]).find(c=>Number(c.adventDay)===day);if(!card)return showToast('La récompense de cette case est introuvable.','error');
  const uid=appData.currentUser.uid;
- const claims=new Set((appData.adventClaims||[]).map(Number));
- if(claims.has(day))return showToast('Cette case a déjà été ouverte.','info');
- // Le calendrier possède son propre état : une ancienne carte déjà obtenue reste dans le classeur sans bloquer la case réinitialisée.
- claims.add(day);appData.adventClaims=[...claims].sort((a,b)=>a-b);saveLocalAdventClaim(uid,day);
- const alreadyOwned=!!card.unlocked;
- if(!alreadyOwned)card.unlocked=true;
- let bonusAwarded=false;
- if(day===25){
-  const bonusKey='drop2027_advent25_bonus_'+uid;
-  let alreadyPaid=appData.advent25BonusClaimed===true;
-  try{alreadyPaid=alreadyPaid||localStorage.getItem(bonusKey)==='1';}catch(_){}
-  if(!alreadyPaid){appData.credits+=2500;appData.advent25BonusClaimed=true;bonusAwarded=true;try{localStorage.setItem(bonusKey,'1');}catch(_){} }
+ const cardDefinition=(CATALOGS.noel||[]).find(c=>Number(c.adventDay)===day);
+ if(!cardDefinition)return showToast('La récompense de cette case est introuvable.','error');
+ if((appData.adventClaims||[]).map(Number).includes(day))
+   return showToast('Cette case a déjà été ouverte.','info');
+ const door=[...document.querySelectorAll('.advent-door')].find(b=>(b.textContent||'').includes(String(day)));
+ if(door)door.disabled=true;
+ try{
+   const ref=db.ref('users/'+uid);
+   let wasAlreadyOwned=false;
+   let bonusWasAlreadyClaimed=false;
+   const txPromise=profileSaveQueue.catch(()=>{}).then(()=>withTimeout(ref.transaction(current=>{
+     if(!current)return;
+     const claims=Array.isArray(current.adventClaims)?current.adventClaims.map(Number):[];
+     if(claims.includes(day))return;
+     const catalogs=current.catalogs&&typeof current.catalogs==='object'?current.catalogs:JSON.parse(JSON.stringify(CATALOGS));
+     if(!Array.isArray(catalogs.noel))catalogs.noel=JSON.parse(JSON.stringify(CATALOGS.noel||[]));
+     const reward=catalogs.noel.find(c=>Number(c.adventDay)===day);
+     if(!reward)return;
+     wasAlreadyOwned=reward.unlocked===true;
+     bonusWasAlreadyClaimed=current.advent25BonusClaimed===true;
+     reward.unlocked=true;
+     current.catalogs=catalogs;
+     current.adventClaims=[...new Set([...claims,day])].sort((a,b)=>a-b);
+     if(day===25 && current.advent25BonusClaimed!==true){
+       current.credits=(Number(current.credits)||0)+2500;
+       current.advent25BonusClaimed=true;
+     }
+     current.clientUpdatedAt=Math.max(Date.now(),Number(current.clientUpdatedAt||0)+1);
+     return current;
+   },undefined,false),15000,'Firebase ne répond pas pour ouvrir la case du calendrier.'));
+   profileSaveQueue=txPromise.then(()=>true,()=>false);
+   const tx=await txPromise;
+   if(!tx.committed){
+     const latest=tx.snapshot&&tx.snapshot.val()?tx.snapshot.val():{};
+     appData.adventClaims=Array.isArray(latest.adventClaims)?latest.adventClaims.map(Number):appData.adventClaims;
+     updateUI();
+     return showToast('🎄 Cette case a déjà été récupérée ou la récompense est indisponible.','error');
+   }
+   const saved=tx.snapshot.val()||{};
+   const savedClaims=Array.isArray(saved.adventClaims)?saved.adventClaims.map(Number):[];
+   const savedCatalogs=normalizeCatalogs(saved.catalogs||appData.catalogs);
+   const savedCard=(savedCatalogs.noel||[]).find(c=>Number(c.adventDay)===day)||cardDefinition;
+   const alreadyOwned=wasAlreadyOwned;
+   const bonusAwarded=day===25 && !bonusWasAlreadyClaimed;
+   appData.catalogs=savedCatalogs;
+   appData.adventClaims=[...new Set(savedClaims)].sort((a,b)=>a-b);
+   appData.credits=Math.max(0,Number(saved.credits)||0);
+   appData.advent25BonusClaimed=saved.advent25BonusClaimed===true;
+   appData.clientUpdatedAt=Number(saved.clientUpdatedAt)||Date.now();
+   try{localStorage.setItem('drop2027_advent_claims_'+uid,JSON.stringify(appData.adventClaims));}catch(_){}
+   if(day===25 && appData.advent25BonusClaimed){try{localStorage.setItem('drop2027_advent25_bonus_'+uid,'1');}catch(_){}}
+   try{
+     const cache=JSON.parse(localStorage.getItem('drop2027_profile_'+uid)||'{}');
+     Object.assign(cache,{credits:appData.credits,catalogs:appData.catalogs,adventClaims:appData.adventClaims,advent25BonusClaimed:appData.advent25BonusClaimed,clientUpdatedAt:appData.clientUpdatedAt,_dropPendingFirebase:false});
+     localStorage.setItem('drop2027_profile_'+uid,JSON.stringify(cache));
+   }catch(_){}
+   updateUI();renderAdventCalendar();renderCatalogGrid();syncPublicCollection();
+   if(day===25)showAdventFinalReward(alreadyOwned,bonusAwarded);
+   else showAdventOpenReward(savedCard,alreadyOwned);
+ }catch(err){
+   console.error('Ouverture calendrier Firebase:',err);
+   showToast('❌ Case non enregistrée : '+(err&&err.code?err.code+' · ':'')+(err&&err.message?err.message:'erreur Firebase'), 'error');
+   renderAdventCalendar();
+ }finally{
+   if(door)door.disabled=false;
  }
- saveAppData();renderAdventCalendar();renderCatalogGrid();
- if(day===25){showAdventFinalReward(alreadyOwned,bonusAwarded);}
- else showAdventOpenReward(card,alreadyOwned);
 }
+
 function showAdventOpenReward(card,alreadyOwned=false){
  const overlay=document.getElementById('adventOpenReward');if(!overlay)return;
  const sub=overlay.querySelector('.advent-open-sub');if(sub)sub.textContent=alreadyOwned?'Cette carte était déjà dans ton classeur : aucune copie supplémentaire n’a été créée.':'Ta nouvelle carte a été ajoutée à ton classeur.';
