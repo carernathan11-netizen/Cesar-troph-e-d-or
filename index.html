@@ -1441,6 +1441,28 @@ function canonicalCardRarity(cat, item) {
   if (price >= 700) return 'rare';
   return 'common';
 }
+// Nettoie récursivement les objets avant toute écriture Realtime Database.
+// Firebase refuse les propriétés undefined (y compris dans les objets imbriqués).
+function sanitizeFirebaseData(value) {
+  if (value === undefined || typeof value === 'function' || typeof value === 'symbol') return undefined;
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return value;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (Array.isArray(value)) {
+    return value.map(item => {
+      const cleaned = sanitizeFirebaseData(item);
+      return cleaned === undefined ? null : cleaned;
+    });
+  }
+  if (typeof value === 'object') {
+    const cleaned = {};
+    Object.keys(value).forEach(key => {
+      const child = sanitizeFirebaseData(value[key]);
+      if (child !== undefined) cleaned[key] = child;
+    });
+    return cleaned;
+  }
+  return undefined;
+}
 function normalizeCatalogs(raw) {
   const base = JSON.parse(JSON.stringify(CATALOGS));
   Object.keys(base).forEach(cat => {
@@ -1851,10 +1873,12 @@ function saveAppData() {
     dailyBonusDate: String(appData.dailyBonusDate || ''),
     clientUpdatedAt
   };
+  // Empêche une propriété optionnelle (ex. dans catalogs) de bloquer toute la sauvegarde.
+  const safeUserData = sanitizeFirebaseData(userData);
   const localSnapshot = {
     username: appData.currentUser.username,
     credits: localCreditsNow,
-    ...userData,
+    ...safeUserData,
     _dropPendingFirebase: true
   };
   // Copie locale immédiate : ne dépend pas du réseau et reste marquée
@@ -1889,7 +1913,7 @@ function saveAppData() {
           appData.credits = Math.max(0, creditServerBalance + creditPendingDelta);
           creditLastCapturedLocal = appData.credits;
         }
-        await withTimeout(db.ref('users/' + uid).update(userData), 12000, 'Délai dépassé pendant la sauvegarde Firebase.');
+        await withTimeout(db.ref('users/' + uid).update(safeUserData), 12000, 'Délai dépassé pendant la sauvegarde Firebase.');
         return true;
       } catch (err) {
         lastError = err;
@@ -4183,7 +4207,8 @@ async function claimAdventDay(day){
      }
      current.adventResetVersion=DROP_ADVENT_RESET_VERSION;
      current.clientUpdatedAt=Math.max(Date.now(),Number(current.clientUpdatedAt||0)+1);
-     return current;
+     // Retire toutes les valeurs undefined avant que Firebase sérialise la transaction.
+     return sanitizeFirebaseData(current);
    },undefined,false);
 
    let tx;
