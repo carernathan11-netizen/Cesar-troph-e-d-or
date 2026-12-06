@@ -28,7 +28,7 @@
 --danger: #ef4444;
 }
 
-• { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+* { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
 
 html, body {
 width: 100%; height: 100%;
@@ -4099,7 +4099,7 @@ function renderAdventCalendar(){
   const card=cards.find(c=>Number(c.adventDay)===day);if(!card)continue;
   const isClaimed=claimedDays.has(day),available=now.stamp>=Date.UTC(2026,11,day)&&now.stamp<=DROP_ADVENT_END&&!isClaimed;
   const future=now.stamp<Date.UTC(2026,11,day),isFinal=day===25;
-  const btn=document.createElement('button');btn.type='button';btn.className='advent-door '+(isClaimed?'claimed':available?'available':'locked')+(isFinal?' final':'');btn.disabled=!available;
+  const btn=document.createElement('button');btn.type='button';btn.dataset.day=String(day);btn.className='advent-door '+(isClaimed?'claimed':available?'available':'locked')+(isFinal?' final':'');btn.disabled=!available;
   const icon=isClaimed?'✓':future?'🔒':isFinal?'👑':'🎁';
   btn.innerHTML='<span class="door-day">'+(isFinal?'25 DÉCEMBRE':'CASE DU '+day)+'</span><span class="door-icon">'+icon+'</span><span class="door-state">'+(isClaimed?'OUVERTE':available?'OUVRIR LA CASE':future?'BIENTÔT':'CASE FERMÉE')+'</span>';
   if(available)btn.addEventListener('click',()=>claimAdventDay(day));
@@ -4110,93 +4110,130 @@ async function claimAdventDay(day){
  const now=getAdventParisDay();
  if(!Number.isInteger(day)||day<5||day>25||now.stamp<Date.UTC(2026,11,day)||now.stamp>DROP_ADVENT_END)
    return showToast('🎄 Cette case n’est pas encore disponible.','error');
- if(!appData.currentUser)return showToast('🔐 Connecte-toi pour récupérer ta surprise.','error');
- const uid=appData.currentUser.uid;
+ if(!appData.currentUser||!auth.currentUser||auth.currentUser.uid!==appData.currentUser.uid)
+   return showToast('🔐 Connecte-toi à ton compte pour récupérer cette surprise.','error');
+
+ const uid=auth.currentUser.uid;
  const cardDefinition=(CATALOGS.noel||[]).find(c=>Number(c.adventDay)===day);
  if(!cardDefinition)return showToast('La récompense de cette case est introuvable.','error');
- const currentClaims=(appData.adventClaims||[]).map(Number);
- const currentReward=((appData.catalogs||{}).noel||[]).find(c=>Number(c.adventDay)===day);
- if(currentReward && currentReward.unlocked===true){
-   if(!currentClaims.includes(day)){
-     appData.adventClaims=[...new Set([...currentClaims,day])].sort((a,b)=>a-b);
-     saveAppData();
-   }
-   renderAdventCalendar();
-   return showToast('Cette case est déjà ouverte et sa récompense est dans ton classeur.','info');
- }
- const door=[...document.querySelectorAll('.advent-door')].find(b=>(b.textContent||'').includes(String(day)));
+
+ // Une seule tentative simultanée par case et par compte.
+ window.__dropAdventClaimsInFlight=window.__dropAdventClaimsInFlight||new Set();
+ const claimKey=uid+':'+day;
+ if(window.__dropAdventClaimsInFlight.has(claimKey))return;
+ window.__dropAdventClaimsInFlight.add(claimKey);
+
+ const door=[...document.querySelectorAll('.advent-door')].find(b=>Number(b.dataset.day)===day);
  if(door)door.disabled=true;
+
+ const applyConfirmedProfile=(profile,alreadyOwned=false)=>{
+   const saved=profile||{};
+   const savedCatalogs=normalizeCatalogs(saved.catalogs||appData.catalogs||{});
+   const savedClaims=Array.isArray(saved.adventClaims)?saved.adventClaims.map(Number).filter(n=>n>=5&&n<=25):[];
+   const savedCard=(savedCatalogs.noel||[]).find(c=>Number(c.adventDay)===day)||cardDefinition;
+   appData.catalogs=savedCatalogs;
+   appData.adventClaims=[...new Set([...savedClaims,day])].sort((a,b)=>a-b);
+   if(Number.isFinite(Number(saved.credits)))adoptServerCreditBalance(saved.credits);
+   appData.advent25BonusClaimed=saved.advent25BonusClaimed===true;
+   appData.clientUpdatedAt=Number(saved.clientUpdatedAt)||Date.now();
+   try{
+     localStorage.setItem('drop2027_advent_claims_'+uid,JSON.stringify(appData.adventClaims));
+     const cache=JSON.parse(localStorage.getItem('drop2027_profile_'+uid)||'{}');
+     Object.assign(cache,{credits:appData.credits,catalogs:appData.catalogs,adventClaims:appData.adventClaims,
+       advent25BonusClaimed:appData.advent25BonusClaimed,clientUpdatedAt:appData.clientUpdatedAt,_dropPendingFirebase:false});
+     localStorage.setItem('drop2027_profile_'+uid,JSON.stringify(cache));
+   }catch(_){}
+   updateUI();renderAdventCalendar();renderCatalogGrid();syncPublicCollection();
+   return savedCard;
+ };
+
  try{
+   // Laisse finir les sauvegardes déjà en file avant la transaction du calendrier.
    await profileSaveQueue.catch(()=>{});
+   if(!auth.currentUser||auth.currentUser.uid!==uid)throw new Error('La session a changé. Reconnecte-toi puis réessaie.');
+
    const ref=db.ref('users/'+uid);
    let wasAlreadyOwned=false;
    let bonusWasAlreadyClaimed=false;
-   const tx=await withTimeout(ref.transaction(current=>{
-     if(!current)return;
+   const transactionPromise=ref.transaction(current=>{
+     // Un profil absent ne doit pas annuler silencieusement l'ouverture :
+     // on initialise un profil minimal, sans jamais faire confiance au cache local.
+     if(!current||typeof current!=='object'){
+       current={
+         username:appData.currentUser.username||'Joueur',credits:0,friendId:generateFriendCode(uid),
+         friends:[],redeemedCodes:[],dailyGames:{},hubTasks:{date:'',done:{}},freeDrops:0,
+         catalogs:normalizeCatalogs(CATALOGS),adventClaims:[],advent25BonusClaimed:false
+       };
+       current.catalogs.starter.forEach(c=>c.unlocked=true);
+     }
      const rawClaims=Array.isArray(current.adventClaims)?current.adventClaims:[];
-     const claims=[...new Set(rawClaims.map(Number).filter(n=>n>=5&&n<=25))];
+     const claims=[...new Set(rawClaims.map(Number).filter(n=>Number.isInteger(n)&&n>=5&&n<=25))];
      const catalogs=normalizeCatalogs(current.catalogs||{});
      const reward=(catalogs.noel||[]).find(c=>Number(c.adventDay)===day);
      if(!reward)return;
      wasAlreadyOwned=reward.unlocked===true;
      bonusWasAlreadyClaimed=current.advent25BonusClaimed===true;
-     // Si le registre a perdu une case mais que sa carte est déjà débloquée,
-     // on répare uniquement le registre : aucune récompense/prime en double.
-     if(claims.includes(day) && reward.unlocked===true) return;
+     if(claims.includes(day)&&reward.unlocked===true)return;
      reward.unlocked=true;
      current.catalogs=catalogs;
      current.adventClaims=[...new Set([...claims,day])].sort((a,b)=>a-b);
-     if(day===25 && current.advent25BonusClaimed!==true){
+     if(day===25&&!bonusWasAlreadyClaimed){
        current.credits=(Number(current.credits)||0)+2500;
        current.advent25BonusClaimed=true;
      }
      current.adventResetVersion=DROP_ADVENT_RESET_VERSION;
      current.clientUpdatedAt=Math.max(Date.now(),Number(current.clientUpdatedAt||0)+1);
      return current;
-   },undefined,false),15000,'Firebase ne répond pas pour ouvrir la case du calendrier.');
+   },undefined,false);
+
+   let tx;
+   try{
+     tx=await withTimeout(transactionPromise,30000,'Délai dépassé pendant la validation de la case.');
+   }catch(timeoutOrNetworkError){
+     // Une transaction peut finir côté serveur après un délai d'attente côté client.
+     // Relire le profil évite d'afficher un faux échec si Firebase a bien validé la case.
+     await new Promise(resolve=>setTimeout(resolve,900));
+     const check=await withTimeout(ref.once('value'),10000,'Impossible de vérifier la sauvegarde de la case.');
+     const latest=check.val()||{};
+     const latestClaims=Array.isArray(latest.adventClaims)?latest.adventClaims.map(Number):[];
+     const latestCatalogs=normalizeCatalogs(latest.catalogs||{});
+     const latestReward=(latestCatalogs.noel||[]).find(c=>Number(c.adventDay)===day);
+     if(latestClaims.includes(day)||(latestReward&&latestReward.unlocked===true)){
+       const card=applyConfirmedProfile(latest,true);
+       if(day===25)showAdventFinalReward(true,false);else showAdventOpenReward(card,true);
+       return;
+     }
+     throw timeoutOrNetworkError;
+   }
+
    if(!tx.committed){
      const latest=tx.snapshot&&tx.snapshot.val()?tx.snapshot.val():{};
      const latestClaims=Array.isArray(latest.adventClaims)?latest.adventClaims.map(Number):[];
      const latestCatalogs=normalizeCatalogs(latest.catalogs||{});
      const latestReward=(latestCatalogs.noel||[]).find(c=>Number(c.adventDay)===day);
-     if(latestClaims.includes(day) || (latestReward&&latestReward.unlocked===true)){
-       appData.adventClaims=[...new Set([...latestClaims,day])].sort((a,b)=>a-b);
-       appData.catalogs=latestCatalogs;
-       try{localStorage.setItem('drop2027_advent_claims_'+uid,JSON.stringify(appData.adventClaims));}catch(_){}
-       updateUI();renderAdventCalendar();
-       return showToast('Cette case était déjà ouverte. Le calendrier a été resynchronisé.','info');
+     if(latestClaims.includes(day)||(latestReward&&latestReward.unlocked===true)){
+       const card=applyConfirmedProfile(latest,true);
+       if(day===25)showAdventFinalReward(true,false);else showAdventOpenReward(card,true);
+       return showToast('Cette case était déjà ouverte : ton calendrier a été resynchronisé.','info');
      }
-     throw new Error('Firebase a annulé la transaction sans confirmer la récompense.');
+     throw new Error('Firebase a refusé la transaction. Vérifie les règles Realtime Database et les droits du compte.');
    }
+
    const saved=tx.snapshot.val()||{};
-   const savedClaims=Array.isArray(saved.adventClaims)?saved.adventClaims.map(Number):[];
-   const savedCatalogs=normalizeCatalogs(saved.catalogs||appData.catalogs);
-   const savedCard=(savedCatalogs.noel||[]).find(c=>Number(c.adventDay)===day)||cardDefinition;
-   const bonusAwarded=day===25 && !bonusWasAlreadyClaimed;
-   appData.catalogs=savedCatalogs;
-   appData.adventClaims=[...new Set([...savedClaims,day])].sort((a,b)=>a-b);
-   adoptServerCreditBalance(saved.credits);
-   appData.advent25BonusClaimed=saved.advent25BonusClaimed===true;
-   appData.clientUpdatedAt=Number(saved.clientUpdatedAt)||Date.now();
-   try{localStorage.setItem('drop2027_advent_claims_'+uid,JSON.stringify(appData.adventClaims));}catch(_){}
-   if(day===25 && appData.advent25BonusClaimed){try{localStorage.setItem('drop2027_advent25_bonus_'+uid,'1');}catch(_){}}
-   try{
-     const cache=JSON.parse(localStorage.getItem('drop2027_profile_'+uid)||'{}');
-     Object.assign(cache,{credits:appData.credits,catalogs:appData.catalogs,adventClaims:appData.adventClaims,advent25BonusClaimed:appData.advent25BonusClaimed,clientUpdatedAt:appData.clientUpdatedAt,_dropPendingFirebase:false});
-     localStorage.setItem('drop2027_profile_'+uid,JSON.stringify(cache));
-   }catch(_){}
-   updateUI();renderAdventCalendar();renderCatalogGrid();syncPublicCollection();
+   const bonusAwarded=day===25&&!bonusWasAlreadyClaimed;
+   const savedCard=applyConfirmedProfile(saved,wasAlreadyOwned);
    if(day===25)showAdventFinalReward(wasAlreadyOwned,bonusAwarded);
    else showAdventOpenReward(savedCard,wasAlreadyOwned);
  }catch(err){
    console.error('Ouverture calendrier Firebase:',err);
-   showToast('❌ Case non enregistrée : '+(err&&err.code?err.code+' · ':'')+(err&&err.message?err.message:'erreur Firebase'), 'error');
+   const detail=err&&err.code?String(err.code)+' · ':'';
+   showToast('❌ Case non enregistrée : '+detail+(err&&err.message?err.message:'erreur Firebase'),'error');
    renderAdventCalendar();
  }finally{
+   window.__dropAdventClaimsInFlight.delete(claimKey);
    if(door)door.disabled=false;
  }
 }
-
 function showAdventOpenReward(card,alreadyOwned=false){
  const overlay=document.getElementById('adventOpenReward');if(!overlay)return;
  const sub=overlay.querySelector('.advent-open-sub');if(sub)sub.textContent=alreadyOwned?'Cette carte était déjà dans ton classeur : aucune copie supplémentaire n’a été créée.':'Ta nouvelle carte a été ajoutée à ton classeur.';
