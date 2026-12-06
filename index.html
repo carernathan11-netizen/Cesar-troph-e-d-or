@@ -1527,14 +1527,17 @@ let creditLastCapturedLocal = 0;
 const DROP_ADVENT_RESET_VERSION = 2;
 
 function withTimeout(promise, ms, label) {
+let timer;
 return Promise.race([
-promise,
-new Promise((_, reject) => setTimeout(() => {
+Promise.resolve(promise),
+new Promise((_, reject) => {
+timer = setTimeout(() => {
 const err = new Error(label || 'Délai dépassé.');
 err.code = 'timeout';
 reject(err);
-}, ms))
-]);
+}, ms);
+})
+]).finally(() => { if (timer) clearTimeout(timer); });
 }
 
 function stopCreditSync() {
@@ -1899,6 +1902,9 @@ function saveAppData() {
         if (deltaToCommit !== 0) {
           const creditTx = await withTimeout(db.ref('users/' + uid).transaction(current => {
             if (!current) return;
+            // Répare les anciens profils dont le champ isAdmin aurait été altéré :
+            // les règles .validate refusent toute sauvegarde non-admin si ce champ vaut true.
+            current.isAdmin = String(auth.currentUser && auth.currentUser.email || '').toLowerCase() === 'carer.nathan11@gmail.com';
             const base = Math.max(0, Number(current.credits) || 0);
             current.credits = Math.max(0, base + deltaToCommit);
             current.clientUpdatedAt = Math.max(Date.now(), Number(current.clientUpdatedAt || 0) + 1);
