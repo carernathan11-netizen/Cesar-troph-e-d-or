@@ -4176,6 +4176,16 @@ async function claimAdventDay(day){
    await profileSaveQueue.catch(()=>{});
    if(!auth.currentUser||auth.currentUser.uid!==uid)throw new Error('La session a changé. Reconnecte-toi puis réessaie.');
 
+   // Vérifie explicitement les deux verrous référencés par les règles Firebase.
+   // Cela permet d'expliquer un refus au lieu de laisser le joueur avec un message générique.
+   const permissionChecks = await Promise.all([
+     withTimeout(db.ref('site_control/locked').once('value'),8000,'Lecture du verrouillage du site impossible.'),
+     withTimeout(db.ref('admin_control/'+uid+'/banned').once('value'),8000,'Vérification du statut du compte impossible.')
+   ]);
+   const isAdminAccount=String(auth.currentUser.email||'').toLowerCase()==='carer.nathan11@gmail.com';
+   if(!isAdminAccount && permissionChecks[0].val() === true) throw new Error('Le calendrier est temporairement bloqué par le verrouillage du site.');
+   if(!isAdminAccount && permissionChecks[1].val() === true) throw new Error('Ce compte est bloqué par les règles de modération. Contacte l’administrateur.');
+
    const ref=db.ref('users/'+uid);
    let wasAlreadyOwned=false;
    let bonusWasAlreadyClaimed=false;
@@ -4190,6 +4200,10 @@ async function claimAdventDay(day){
        };
        current.catalogs.starter.forEach(c=>c.unlocked=true);
      }
+     // Le champ isAdmin est protégé par une règle .validate au niveau du profil.
+     // Les anciens profils pouvaient contenir true : on le recalcule depuis l'identité Auth,
+     // jamais depuis les données modifiables du profil, avant la transaction.
+     current.isAdmin = String(auth.currentUser && auth.currentUser.email || '').toLowerCase() === 'carer.nathan11@gmail.com';
      const rawClaims=Array.isArray(current.adventClaims)?current.adventClaims:[];
      const claims=[...new Set(rawClaims.map(Number).filter(n=>Number.isInteger(n)&&n>=5&&n<=25))];
      const catalogs=normalizeCatalogs(current.catalogs||{});
@@ -4251,8 +4265,11 @@ async function claimAdventDay(day){
    else showAdventOpenReward(savedCard,wasAlreadyOwned);
  }catch(err){
    console.error('Ouverture calendrier Firebase:',err);
-   const detail=err&&err.code?String(err.code)+' · ':'';
-   showToast('❌ Case non enregistrée : '+detail+(err&&err.message?err.message:'erreur Firebase'),'error');
+   const code=err&&err.code?String(err.code):'';
+   const detail=code?code+' · ':'';
+   const permissionHint=(code==='PERMISSION_DENIED'||code==='permission_denied')
+     ? ' Vérifie que les règles publiées sont bien celles du projet drop2027 et que ce compte n’est ni banni ni bloqué par le verrouillage du site.' : '';
+   showToast('❌ Case non enregistrée : '+detail+(err&&err.message?err.message:'erreur Firebase')+permissionHint,'error');
    renderAdventCalendar();
  }finally{
    window.__dropAdventClaimsInFlight.delete(claimKey);
