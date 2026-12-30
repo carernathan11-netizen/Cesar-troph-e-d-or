@@ -1764,6 +1764,13 @@ try {
     recoveredCreditDelta = localCredits - serverCredits;
     data = {...data, ...cachedForRecovery, credits: serverCredits};
     recoveredLocalSnapshot = true;
+  } else if (cachedForRecovery && cachedForRecovery._dropPendingFirebase && cachedForRecovery.catalogs) {
+    const merged = normalizeCatalogs(data.catalogs);
+    Object.keys(merged).forEach(cat => {
+      const mine = new Set((cachedForRecovery.catalogs[cat] || []).filter(c => c && c.unlocked).map(c => c.id));
+      merged[cat].forEach(c => { if (mine.has(c.id) && !c.unlocked) { c.unlocked = true; recoveredLocalSnapshot = true; } });
+    });
+    data = {...data, catalogs: merged};
   }
 } catch (_) {}
 
@@ -2003,7 +2010,7 @@ function saveAppData() {
         const deltaToCommit = creditPendingDelta;
         if (deltaToCommit !== 0) {
           const creditTx = await withTimeout(db.ref('users/' + uid).transaction(current => {
-            if (!current) return;
+            if (!current) return current;
             // Répare les anciens profils dont le champ isAdmin aurait été altéré :
             // les règles .validate refusent toute sauvegarde non-admin si ce champ vaut true.
             current.isAdmin = String(auth.currentUser && auth.currentUser.email || '').toLowerCase() === 'carer.nathan11@gmail.com';
@@ -2012,7 +2019,7 @@ function saveAppData() {
             current.clientUpdatedAt = Math.max(Date.now(), Number(current.clientUpdatedAt || 0) + 1);
             return current;
           }, undefined, false), 12000, 'Délai dépassé pendant la synchronisation des crédits.');
-          if (!creditTx.committed) throw new Error('La transaction des crédits a été annulée.');
+          if (!creditTx.committed || !creditTx.snapshot.exists()) throw new Error('La transaction des crédits a été annulée.');
           const txProfile = creditTx.snapshot.val() || {};
           const newServerBalance = Math.max(0, Number(txProfile.credits) || 0);
           userData.clientUpdatedAt = Math.max(Number(userData.clientUpdatedAt) || 0, Number(txProfile.clientUpdatedAt) || 0);
@@ -2207,7 +2214,7 @@ async function hubDailyBonus(){
  try{
    const ref=db.ref('users/'+uid);
    const txPromise=profileSaveQueue.catch(()=>{}).then(()=>withTimeout(ref.transaction(current=>{
-     if(!current)return;
+     if(!current)return current;
      if(String(current.dailyBonusDate||'')===today)return;
      current.credits=(Number(current.credits)||0)+75;
      current.dailyBonusDate=today;
@@ -2216,7 +2223,8 @@ async function hubDailyBonus(){
    },undefined,false),12000,'Firebase ne répond pas pour le bonus quotidien.'));
    profileSaveQueue=txPromise.then(()=>true,()=>false);
    const tx=await txPromise;
-   if(!tx.committed){
+   if(tx.committed && !tx.snapshot.exists()) throw new Error('Profil introuvable.');
+    if(!tx.committed){
      appData.dailyBonusDate=today;
      try{localStorage.setItem(localKey,today);}catch(_){}
      return showToast('🎁 Bonus déjà récupéré sur ce compte aujourd’hui.','error');
@@ -3511,7 +3519,7 @@ async function acceptAdminGift(tradeId){
     await profileSaveQueue.catch(()=>{});
     const userRef=db.ref('users/'+appData.currentUser.uid);
     const tx=await withTimeout(userRef.transaction(current=>{
-      if(!current)return;
+      if(!current)return current;
       const claimed=current.claimedAdminGifts||{};
       if(claimed[tradeId])return current;
       current.credits=(Number(current.credits)||0)+amount;
@@ -3519,7 +3527,7 @@ async function acceptAdminGift(tradeId){
       current.clientUpdatedAt=Math.max(Date.now(),Number(current.clientUpdatedAt||0)+1);
       return current;
     }),10000,'Firebase ne répond pas pour créditer le cadeau.');
-    if(!tx.committed)throw new Error('Le cadeau n’a pas pu être crédité.');
+    if(!tx.committed||!tx.snapshot.exists())throw new Error('Le cadeau n’a pas pu être crédité.');
     const savedProfile=tx.snapshot.val()||{};
     adoptServerCreditBalance(savedProfile.credits);
     await withTimeout(ref.update({status:'accepted',acceptedAt:firebase.database.ServerValue.TIMESTAMP}),8000,'Crédits enregistrés, mais impossible de valider le statut du cadeau. Réessaie sans risque de doublon.');
@@ -4244,6 +4252,8 @@ function startEntryAnimation(seconds,first){
 }
 
 function bootEntrySequence(){
+  if (document.body.classList.contains('booting') || document.querySelector('#deviceModeModal.active')) { setTimeout(bootEntrySequence,300); return; }
+
  if (appData.isAdmin || (auth.currentUser && String(auth.currentUser.email||'').toLowerCase()==='carer.nathan11@gmail.com')) return;
  startEntryAnimation(20,false);
 }
